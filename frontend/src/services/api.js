@@ -77,6 +77,12 @@ export const api = {
 
   analyze: (reportId) => request(`/api/reports/${reportId}/analyze`, { method: 'POST' }),
 
+  updateResult: (reportId, resultId, patch) =>
+    request(`/api/reports/${reportId}/results/${resultId}`, {
+      method: 'PATCH',
+      body: patch,
+    }),
+
   explain: (reportId, language) =>
     request(`/api/reports/${reportId}/explain?language=${encodeURIComponent(language)}`, {
       method: 'POST',
@@ -93,6 +99,16 @@ export const api = {
   clearChat: (reportId) => request(`/api/reports/${reportId}/chat`, { method: 'DELETE' }),
 
   deleteReport: (reportId) => request(`/api/reports/${reportId}`, { method: 'DELETE' }),
+
+  listMedicines: () => request('/api/medicines'),
+
+  searchMedicines: (query) =>
+    request(`/api/medicines/search?q=${encodeURIComponent(query)}`),
+
+  getMedicine: (medicineId) => request(`/api/medicines/${medicineId}`),
+
+  verifyMedicine: (medicineId) =>
+    request(`/api/medicines/${medicineId}/verify`, { method: 'POST' }),
 }
 
 export function uploadReport(file, onProgress) {
@@ -126,6 +142,44 @@ export function uploadReport(file, onProgress) {
         reject(
           new ApiError(
             messageFromPayload(payload, `Upload failed (${xhr.status}).`),
+            xhr.status,
+            payload?.detail ?? null,
+          ),
+        )
+      }
+    }
+
+    const form = new FormData()
+    form.append('file', file)
+    xhr.send(form)
+  })
+}
+
+export function scanMedicinePhoto(file) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `${BASE_URL}/api/medicines/scan`)
+
+    const token = authToken()
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+
+    xhr.onerror = () => {
+      reject(new ApiError(`Could not reach the server at ${BASE_URL}. Is the backend running?`))
+    }
+
+    xhr.onload = () => {
+      let payload = null
+      try {
+        payload = JSON.parse(xhr.responseText)
+      } catch {
+        payload = null
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(payload)
+      } else {
+        reject(
+          new ApiError(
+            messageFromPayload(payload, `Could not read the photo (${xhr.status}).`),
             xhr.status,
             payload?.detail ?? null,
           ),

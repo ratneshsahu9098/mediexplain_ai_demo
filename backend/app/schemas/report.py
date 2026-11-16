@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.schemas.common import UTCDateTime
 
@@ -40,9 +40,51 @@ class TestResultOut(BaseModel):
     confidence: float
     source_page: int
     notes: str
+    manually_corrected: bool = False
+    corrected_at: Optional[UTCDateTime] = None
     # Most recent explanation, if one has been generated.
     explanation: Optional[str] = None
     explanation_source: Optional[str] = None
+
+
+class TestResultUpdate(BaseModel):
+    """Manual correction of one extracted result.
+
+    Every field is optional. Only the fields present in the request body are
+    applied, so a client can change the value without resending the whole row.
+    Send ``null`` to clear a numeric field.
+    """
+
+    test_name: Optional[str] = Field(default=None, min_length=1, max_length=150)
+    unit: Optional[str] = Field(default=None, max_length=40)
+    value: Optional[float] = Field(default=None, allow_inf_nan=False)
+    range_low: Optional[float] = Field(default=None, allow_inf_nan=False)
+    range_high: Optional[float] = Field(default=None, allow_inf_nan=False)
+    range_unit: Optional[str] = Field(default=None, max_length=40)
+    range_text: Optional[str] = Field(default=None, max_length=80)
+    value_text: Optional[str] = Field(default=None, max_length=80)
+
+    @field_validator("test_name", "unit", "range_unit", "range_text", "value_text")
+    @classmethod
+    def _clean_text(cls, value: Optional[str]) -> Optional[str]:
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("test_name")
+    @classmethod
+    def _test_name_not_blank(cls, value: Optional[str]) -> Optional[str]:
+        if value is not None and not value:
+            raise ValueError("Test name cannot be blank.")
+        return value
+
+    @model_validator(mode="after")
+    def _range_is_ordered(self):
+        if (
+            self.range_low is not None
+            and self.range_high is not None
+            and self.range_low > self.range_high
+        ):
+            raise ValueError("range_low must not be greater than range_high.")
+        return self
 
 
 class ReportSummary(BaseModel):

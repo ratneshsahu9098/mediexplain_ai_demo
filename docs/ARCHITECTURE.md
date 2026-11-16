@@ -8,8 +8,9 @@
 | API | FastAPI | Auth, validation, authorization, orchestration |
 | Processing | PyMuPDF, pdfplumber, Tesseract | Text, tables, OCR |
 | Analysis | Python (deterministic) | Value/range comparison, flags |
+| Medicines | Python + seed JSON + openFDA/RxNorm | Reference lookup, OCR matching, verification |
 | AI | Ollama + Qwen / OpenRouter / hosted LLM | Explanations, chat |
-| Storage | SQLite/PostgreSQL + ChromaDB | Metadata, reports, knowledge |
+| Storage | PostgreSQL + Qdrant (RAG, Phase 3) | Metadata, reports, knowledge |
 
 ## 2. Upload → analysis flow
 
@@ -127,6 +128,33 @@ erDiagram
         json cited_result_ids
         datetime created_at
     }
+    MEDICINES ||--o{ MEDICINE_ALIASES : has
+    MEDICINES {
+        int id PK
+        string slug UK
+        string generic_name
+        json strengths
+        json forms
+        text uses
+        text precautions
+        text side_effects
+        text prescription_notes
+        string source_name
+        string source_url
+        bool verified
+        string region
+        string external_source
+        string external_url
+        text external_summary
+        datetime external_fetched_at
+    }
+    MEDICINE_ALIASES {
+        int id PK
+        int medicine_id FK
+        string alias
+        string alias_key
+        string kind
+    }
 ```
 
 Design decisions:
@@ -140,6 +168,15 @@ Design decisions:
   extracted results, and diagnosis/prescription requests are refused before the
   model is called.
 - Every report query is scoped by `user_id`.
+- Medicine reference data is global (not per user). `medicines` holds the curated
+  summary plus the cached external verification; `medicine_aliases` stores every
+  brand/generic name with a normalised `alias_key` so matching is deterministic and
+  indexed.
+- `verified` distinguishes a curated educational summary from text confirmed
+  against an openFDA label. The external summary is cached as JSON with the
+  DailyMed source URL and a fetch timestamp.
+- No dosing column exists anywhere in the medicine schema, and the openFDA
+  `dosage_and_administration` section is never imported.
 
 ## 5. Error handling
 
@@ -150,9 +187,13 @@ Design decisions:
 | Ollama offline | Template explanations/chat, `source=template`, HTTP 200 |
 | Duplicate file (same user) | HTTP 409 with existing report id |
 | Unauthorized report access | HTTP 404 (does not leak existence) |
+| openFDA/RxNorm unreachable | Curated summary returned, `verification.status=unavailable`, HTTP 200 |
+| Unreadable medicine photo | HTTP 422 with a "take a sharper photo" message |
+| Tesseract missing for medicine photo | HTTP 503 with a "type the name instead" message |
 
 ## 6. Deployment
 
-Development: React dev server + uvicorn + SQLite + local Ollama.
+Development: React dev server + uvicorn + PostgreSQL (Docker) + local Ollama.
+Qdrant runs alongside PostgreSQL via the optional Compose profile once RAG work starts.
 
 Production-style: static frontend host, containerised API, PostgreSQL, private object storage, hosted or dedicated-GPU inference. Never expose a development Ollama endpoint publicly.

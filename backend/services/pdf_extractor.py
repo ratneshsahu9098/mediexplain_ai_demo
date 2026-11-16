@@ -12,6 +12,30 @@ from services import ocr_engine
 from services.errors import ProcessingError
 
 MIN_SELECTABLE_CHARS = 30
+MIN_RENDER_DPI = 72
+
+
+def _ocr_render_dpi(page: pymupdf.Page) -> int:
+    """Pick a render DPI without upscaling a scanned page beyond its source.
+
+    Rendering a 144 DPI scan at 300 DPI adds no information and can make
+    Tesseract misread digits (for example ``70-99`` becoming ``/0-99``), so
+    cap the render resolution at the embedded image's native resolution.
+    """
+    target = settings.ocr_dpi
+    try:
+        image_widths = [
+            int(info.get("width", 0))
+            for info in page.get_image_info()
+            if info.get("width")
+        ]
+    except Exception:  # noqa: BLE001 - malformed page metadata
+        return target
+    if not image_widths or page.rect.width <= 0:
+        return target
+
+    native_dpi = max(image_widths) / (page.rect.width / 72)
+    return max(MIN_RENDER_DPI, min(target, int(native_dpi)))
 
 
 @dataclass
@@ -52,7 +76,7 @@ def extract_pdf(path: Path) -> PdfExtraction:
                 continue
 
             # Image-only page: render and OCR it.
-            pixmap = page.get_pixmap(dpi=settings.ocr_dpi, alpha=False)
+            pixmap = page.get_pixmap(dpi=_ocr_render_dpi(page), alpha=False)
             text = ocr_engine.image_bytes_to_text(pixmap.tobytes("png"))
             pages.append(PageText(index + 1, text, True))
 
@@ -69,8 +93,8 @@ def extract_pdf(path: Path) -> PdfExtraction:
         document.close()
 
 
-def extract_image(path: Path) -> PdfExtraction:
-    text = ocr_engine.image_file_to_text(path)
+def extract_image(path: Path, rotation: int = 0) -> PdfExtraction:
+    text = ocr_engine.image_file_to_text(path, rotation=rotation)
     return PdfExtraction(
         pages=[PageText(1, text, True)],
         page_count=1,

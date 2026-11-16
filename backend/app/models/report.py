@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -56,12 +56,20 @@ class TestResult(Base):
     raw_name: Mapped[str] = mapped_column(String(200), default="")
     canonical_name: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
 
-    value: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    # NUMERIC stores laboratory values exactly; asdecimal=False keeps the
+    # application-facing type a float, so existing analysis code is unchanged.
+    value: Mapped[Optional[float]] = mapped_column(
+        Numeric(14, 4, asdecimal=False), nullable=True
+    )
     value_text: Mapped[str] = mapped_column(String(80), default="")
     unit: Mapped[str] = mapped_column(String(40), default="")
 
-    range_low: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
-    range_high: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    range_low: Mapped[Optional[float]] = mapped_column(
+        Numeric(14, 4, asdecimal=False), nullable=True
+    )
+    range_high: Mapped[Optional[float]] = mapped_column(
+        Numeric(14, 4, asdecimal=False), nullable=True
+    )
     range_text: Mapped[str] = mapped_column(String(80), default="")
     range_unit: Mapped[str] = mapped_column(String(40), default="")
 
@@ -72,6 +80,14 @@ class TestResult(Base):
     confidence: Mapped[float] = mapped_column(Float, default=0.0)
     source_page: Mapped[int] = mapped_column(Integer, default=1)
     notes: Mapped[str] = mapped_column(Text, default="")
+
+    # Set when a user edits an extracted value. The original OCR/text value is
+    # overwritten, so this flag records that the row is no longer purely machine
+    # extracted (important when explaining results or auditing a report).
+    manually_corrected: Mapped[bool] = mapped_column(Boolean, default=False)
+    corrected_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     report: Mapped["Report"] = relationship(back_populates="results")
     explanations: Mapped[list["Explanation"]] = relationship(  # noqa: F821

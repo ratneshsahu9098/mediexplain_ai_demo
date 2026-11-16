@@ -1,0 +1,366 @@
+{
+  "version": 1,
+  "note": "Curated educational summaries for demonstration. Not verified against a live drug label until POST /api/medicines/{id}/verify succeeds. No dosing recommendations are included by design.",
+  "medicines": [
+    {
+      "slug": "paracetamol",
+      "generic_name": "Paracetamol (Acetaminophen)",
+      "aliases": [
+        { "alias": "Paracetamol", "kind": "generic" },
+        { "alias": "Acetaminophen", "kind": "generic" },
+        { "alias": "Crocin", "kind": "brand" },
+        { "alias": "Dolo 650", "kind": "brand" },
+        { "alias": "Calpol", "kind": "brand" },
+        { "alias": "Tylenol", "kind": "brand" }
+      ],
+      "strengths": ["500 mg", "650 mg"],
+      "forms": ["Tablet", "Syrup"],
+      "uses": "Reduces fever and relieves mild to moderate pain such as headache, toothache, body ache and period pain.",
+      "precautions": "Do not take with other products that also contain paracetamol; accidental double dosing can harm the liver. Avoid alcohol. Tell your doctor if you have liver or kidney disease, or drink heavily.",
+      "side_effects": "Usually well tolerated. Rash, nausea and, rarely, serious skin or blood reactions have been reported. Overdose can cause severe liver injury.",
+      "prescription_notes": "Take exactly as printed on the label or prescription. If you miss a dose, do not double the next one - ask a pharmacist.",
+      "region": "IN"
+    },
+    {
+      "slug": "ibuprofen",
+      "generic_name": "Ibuprofen",
+      "aliases": [
+        { "alias": "Ibuprofen", "kind": "generic" },
+        { "alias": "Brufen", "kind": "brand" },
+        { "alias": "Ibugesic", "kind": "brand" }
+      ],
+      "strengths": ["200 mg", "400 mg"],
+      "forms": ["Tablet"],
+      "uses": "Relieves pain, inflammation and fever, including headache, dental pain, muscle pain and period pain.",
+      "precautions": "Take with or after food. Avoid if you have a stomach ulcer, kidney disease, uncontrolled blood pressure or are in late pregnancy. Do not combine with other anti-inflammatory painkillers unless advised.",
+      "side_effects": "Stomach pain, heartburn and nausea are common; less often ulcers, kidney problems, fluid retention or raised blood pressure.",
+      "prescription_notes": "Follow the prescription and use it for the shortest time needed. Ask a pharmacist before combining it with blood thinners or blood-pressure medicines.",
+      "region": "IN"
+    },
+    {
+      "slug": "aspirin",
+      "generic_name": "Aspirin (Acetylsalicylic acid)",
+      "aliases": [
+        { "alias": "Aspirin", "kind": "generic" },
+        { "alias": "Acetylsalicylic acid", "kind": "generic" },
+        { "alias": "Ecosprin", "kind": "brand" }
+      ],
+      "strengths": ["75 mg", "150 mg"],
+      "forms": ["Tablet"],
+      "uses": "At low doses, used long-term to reduce the risk of heart attack and stroke in people advised by a doctor.",
+      "precautions": "Not for children with a viral illness because of Reye's syndrome risk. Avoid with active ulcers or bleeding disorders. Tell your doctor before dental or surgical procedures.",
+      "side_effects": "Stomach irritation and easy bruising; rarely gastrointestinal bleeding or allergic reactions.",
+      "prescription_notes": "Usually taken once daily as prescribed. Do not stop or restart without asking your doctor - it helps only when taken consistently.",
+      "region": "IN"
+    },
+    {
+      "slug": "metformin",
+      "generic_name": "Metformin",
+      "aliases": [
+        { "alias": "Metformin", "kind": "generic" },
+        { "alias": "Glycomet", "kind": "brand" },
+        { "alias": "Glucophage", "kind": "brand" },
+        { "alias": "Obimet", "kind": "brand" }
+      ],
+      "strengths": ["500 mg", "850 mg", "1000 mg"],
+      "forms": ["Tablet"],
+      "uses": "Lowers blood sugar in type 2 diabetes by improving the body's response to insulin and reducing sugar production in the liver.",
+      "precautions": "Tell your doctor about kidney or liver disease, heavy alcohol use, or scans that use contrast dye. Pause it if advised during severe vomiting, diarrhoea or dehydration.",
+      "side_effects": "Nausea, loose stools, abdominal discomfort and a metallic taste are common early on and usually settle. Long-term use can lower vitamin B12.",
+      "prescription_notes": "Take with or just after meals as prescribed. Do not change the dose on your own; your doctor adjusts it using your sugar readings.",
+      "region": "IN"
+    },
+    {
+      "slug": "glimepiride",
+      "generic_name": "Glimepiride",
+      "aliases": [
+        { "alias": "Glimepiride", "kind": "generic" },
+        { "alias": "Amaryl", "kind": "brand" },
+        { "alias": "Glimestar", "kind": "brand" }
+      ],
+      "strengths": ["1 mg", "2 mg"],
+      "forms": ["Tablet"],
+      "uses": "Lowers blood sugar in type 2 diabetes by increasing insulin release from the pancreas.",
+      "precautions": "Can cause low blood sugar, especially with skipped meals, alcohol or kidney disease. Carry a fast source of sugar. Tell your doctor about your meal pattern.",
+      "side_effects": "Low blood sugar, weight gain, dizziness and nausea; rarely low sodium or blood disorders.",
+      "prescription_notes": "Take before the meal named on your prescription. Do not skip meals after taking it; ask your doctor what to do if a dose is missed.",
+      "region": "IN"
+    },
+    {
+      "slug": "atorvastatin",
+      "generic_name": "Atorvastatin",
+      "aliases": [
+        { "alias": "Atorvastatin", "kind": "generic" },
+        { "alias": "Atorva", "kind": "brand" },
+        { "alias": "Storvas", "kind": "brand" },
+        { "alias": "Lipitor", "kind": "brand" }
+      ],
+      "strengths": ["10 mg", "20 mg", "40 mg", "80 mg"],
+      "forms": ["Tablet"],
+      "uses": "Lowers LDL ('bad') cholesterol and triglycerides and reduces cardiovascular risk when prescribed.",
+      "precautions": "Tell your doctor about liver disease, pregnancy or breastfeeding, and about new muscle pain while on treatment. Avoid large amounts of grapefruit juice.",
+      "side_effects": "Muscle aches, headache and digestive upset; rarely liver enzyme rises or muscle injury.",
+      "prescription_notes": "Usually taken once daily, often at night, as prescribed. Do not stop because you feel well - high cholesterol has no symptoms.",
+      "region": "IN"
+    },
+    {
+      "slug": "amlodipine",
+      "generic_name": "Amlodipine",
+      "aliases": [
+        { "alias": "Amlodipine", "kind": "generic" },
+        { "alias": "Amlokind", "kind": "brand" },
+        { "alias": "Amlong", "kind": "brand" },
+        { "alias": "Norvasc", "kind": "brand" }
+      ],
+      "strengths": ["2.5 mg", "5 mg", "10 mg"],
+      "forms": ["Tablet"],
+      "uses": "Lowers blood pressure and prevents angina by relaxing blood vessels.",
+      "precautions": "Tell your doctor if you have liver disease or heart failure. Stand up slowly if you feel dizzy. Avoid large amounts of grapefruit juice.",
+      "side_effects": "Swelling of the ankles and feet, flushing, headache, dizziness and palpitations are the common ones.",
+      "prescription_notes": "Take at the same time each day as prescribed. Do not stop suddenly; blood pressure can rebound.",
+      "region": "IN"
+    },
+    {
+      "slug": "telmisartan",
+      "generic_name": "Telmisartan",
+      "aliases": [
+        { "alias": "Telmisartan", "kind": "generic" },
+        { "alias": "Telma", "kind": "brand" },
+        { "alias": "Telsartan", "kind": "brand" }
+      ],
+      "strengths": ["20 mg", "40 mg", "80 mg"],
+      "forms": ["Tablet"],
+      "uses": "Lowers blood pressure and protects the heart and kidneys in people with cardiovascular or kidney risk.",
+      "precautions": "Avoid during pregnancy. Tell your doctor about kidney disease, dehydration, or if you take potassium supplements or diuretics.",
+      "side_effects": "Dizziness, back pain and diarrhoea; less often raised potassium or changes in kidney function.",
+      "prescription_notes": "Take once daily as prescribed, with or without food. Kidney function and potassium are usually checked with blood tests.",
+      "region": "IN"
+    },
+    {
+      "slug": "losartan",
+      "generic_name": "Losartan",
+      "aliases": [
+        { "alias": "Losartan", "kind": "generic" },
+        { "alias": "Losar", "kind": "brand" },
+        { "alias": "Repace", "kind": "brand" }
+      ],
+      "strengths": ["25 mg", "50 mg", "100 mg"],
+      "forms": ["Tablet"],
+      "uses": "Lowers blood pressure and is used in some people with heart or kidney disease.",
+      "precautions": "Avoid during pregnancy. Tell your doctor about kidney disease, dehydration or potassium supplements. Dizziness can occur early in treatment.",
+      "side_effects": "Dizziness, headache, tiredness; less often raised potassium or kidney function changes.",
+      "prescription_notes": "Take at the same time daily as prescribed. Do not stop on your own; blood pressure control is continuous.",
+      "region": "IN"
+    },
+    {
+      "slug": "metoprolol",
+      "generic_name": "Metoprolol",
+      "aliases": [
+        { "alias": "Metoprolol", "kind": "generic" },
+        { "alias": "Metolar", "kind": "brand" },
+        { "alias": "Betaloc", "kind": "brand" }
+      ],
+      "strengths": ["25 mg", "50 mg"],
+      "forms": ["Tablet"],
+      "uses": "Slows the heart to lower blood pressure, control angina and manage some heart-rhythm problems.",
+      "precautions": "Do not stop suddenly - it can worsen angina or blood pressure. Tell your doctor about asthma, a slow heart rate or diabetes, since it can mask low-sugar warning signs.",
+      "side_effects": "Tiredness, cold hands and feet, a slow pulse, dizziness and sleep disturbance.",
+      "prescription_notes": "Take at the same time daily as prescribed. If a dose is missed, ask your doctor rather than doubling up.",
+      "region": "IN"
+    },
+    {
+      "slug": "omeprazole",
+      "generic_name": "Omeprazole",
+      "aliases": [
+        { "alias": "Omeprazole", "kind": "generic" },
+        { "alias": "Omez", "kind": "brand" },
+        { "alias": "Prilosec", "kind": "brand" }
+      ],
+      "strengths": ["20 mg", "40 mg"],
+      "forms": ["Capsule", "Tablet"],
+      "uses": "Reduces stomach acid to treat reflux, heartburn and ulcers, and to protect the stomach when some medicines are taken.",
+      "precautions": "Long-term use may affect vitamin B12 and magnesium and slightly increase gut infection risk. Tell your doctor about difficulty swallowing, weight loss or persistent vomiting.",
+      "side_effects": "Headache, abdominal pain, diarrhoea or constipation and wind; rarely low magnesium.",
+      "prescription_notes": "Usually taken before breakfast as prescribed. Swallow capsules whole unless your label says otherwise.",
+      "region": "IN"
+    },
+    {
+      "slug": "pantoprazole",
+      "generic_name": "Pantoprazole",
+      "aliases": [
+        { "alias": "Pantoprazole", "kind": "generic" },
+        { "alias": "Pantocid", "kind": "brand" },
+        { "alias": "Pan 40", "kind": "brand" }
+      ],
+      "strengths": ["20 mg", "40 mg"],
+      "forms": ["Tablet"],
+      "uses": "Reduces stomach acid to treat reflux, heartburn and ulcers.",
+      "precautions": "Long courses may affect vitamin B12 and magnesium. Tell your doctor about persistent swallowing difficulty, weight loss or blood in vomit or stool.",
+      "side_effects": "Headache, diarrhoea, nausea and wind; rarely low magnesium.",
+      "prescription_notes": "Usually taken before a meal as prescribed. Do not crush or chew unless the label allows it.",
+      "region": "IN"
+    },
+    {
+      "slug": "cetirizine",
+      "generic_name": "Cetirizine",
+      "aliases": [
+        { "alias": "Cetirizine", "kind": "generic" },
+        { "alias": "Cetzine", "kind": "brand" },
+        { "alias": "Alerid", "kind": "brand" },
+        { "alias": "Zyrtec", "kind": "brand" }
+      ],
+      "strengths": ["5 mg", "10 mg"],
+      "forms": ["Tablet", "Syrup"],
+      "uses": "Relieves allergy symptoms such as sneezing, a runny nose, itchy eyes and hives.",
+      "precautions": "Can cause drowsiness in some people - avoid driving until you know how it affects you. Ask about dose adjustment in severe kidney disease.",
+      "side_effects": "Drowsiness, dry mouth, tiredness and headache.",
+      "prescription_notes": "Take as directed, usually once daily. Avoid alcohol if it makes you drowsy.",
+      "region": "IN"
+    },
+    {
+      "slug": "azithromycin",
+      "generic_name": "Azithromycin",
+      "aliases": [
+        { "alias": "Azithromycin", "kind": "generic" },
+        { "alias": "Azithral", "kind": "brand" },
+        { "alias": "Zithromax", "kind": "brand" }
+      ],
+      "strengths": ["250 mg", "500 mg"],
+      "forms": ["Tablet", "Syrup"],
+      "uses": "An antibiotic for certain bacterial infections of the chest, throat, skin and ear.",
+      "precautions": "It does not treat viral colds or flu. Tell your doctor about heart-rhythm problems, liver disease or an allergy to macrolide antibiotics.",
+      "side_effects": "Stomach upset, diarrhoea and nausea; less often abnormal heart rhythm or liver effects.",
+      "prescription_notes": "Complete the full course exactly as prescribed, even if you feel better. Do not share or save leftover antibiotics.",
+      "region": "IN"
+    },
+    {
+      "slug": "amoxicillin",
+      "generic_name": "Amoxicillin",
+      "aliases": [
+        { "alias": "Amoxicillin", "kind": "generic" },
+        { "alias": "Mox", "kind": "brand" },
+        { "alias": "Amoxil", "kind": "brand" }
+      ],
+      "strengths": ["250 mg", "500 mg"],
+      "forms": ["Capsule", "Syrup"],
+      "uses": "An antibiotic for certain bacterial infections of the ear, throat, chest, urine and skin.",
+      "precautions": "Tell your doctor about any penicillin allergy. Finish the course; incomplete courses encourage resistant bacteria.",
+      "side_effects": "Diarrhoea, nausea and rash; rarely severe allergic reactions.",
+      "prescription_notes": "Take at evenly spaced times as prescribed, with or without food. Finish all the doses.",
+      "region": "IN"
+    },
+    {
+      "slug": "levothyroxine",
+      "generic_name": "Levothyroxine",
+      "aliases": [
+        { "alias": "Levothyroxine", "kind": "generic" },
+        { "alias": "Eltroxin", "kind": "brand" },
+        { "alias": "Thyronorm", "kind": "brand" }
+      ],
+      "strengths": ["25 mcg", "50 mcg", "100 mcg"],
+      "forms": ["Tablet"],
+      "uses": "Replaces thyroid hormone in hypothyroidism and is used in some thyroid conditions.",
+      "precautions": "Take on an empty stomach as advised, and keep calcium, iron and antacid products several hours apart. Tell your doctor about heart disease.",
+      "side_effects": "With too much hormone: palpitations, tremor, weight loss, anxiety and heat intolerance.",
+      "prescription_notes": "Take at the same time daily as prescribed. Do not change the dose without thyroid blood tests and medical advice.",
+      "region": "IN"
+    },
+    {
+      "slug": "montelukast",
+      "generic_name": "Montelukast",
+      "aliases": [
+        { "alias": "Montelukast", "kind": "generic" },
+        { "alias": "Montair", "kind": "brand" },
+        { "alias": "Singulair", "kind": "brand" }
+      ],
+      "strengths": ["4 mg", "5 mg", "10 mg"],
+      "forms": ["Tablet"],
+      "uses": "Prevents asthma and exercise-related breathing problems and relieves allergic rhinitis symptoms.",
+      "precautions": "It is not a rescue medicine for a sudden asthma attack - use the reliever inhaler prescribed. Tell your doctor about mood or sleep changes.",
+      "side_effects": "Headache, abdominal pain and cold-like symptoms; rarely mood, sleep or behaviour changes.",
+      "prescription_notes": "Usually taken once daily in the evening as prescribed. Keep your rescue inhaler with you.",
+      "region": "IN"
+    },
+    {
+      "slug": "ondansetron",
+      "generic_name": "Ondansetron",
+      "aliases": [
+        { "alias": "Ondansetron", "kind": "generic" },
+        { "alias": "Emeset", "kind": "brand" },
+        { "alias": "Zofran", "kind": "brand" }
+      ],
+      "strengths": ["4 mg", "8 mg"],
+      "forms": ["Tablet", "Injection"],
+      "uses": "Prevents and treats nausea and vomiting, including after surgery or chemotherapy.",
+      "precautions": "Tell your doctor about heart-rhythm problems, low potassium or magnesium, or liver disease.",
+      "side_effects": "Headache, constipation and tiredness; less often abnormal heart rhythm.",
+      "prescription_notes": "Take exactly as prescribed. Do not take extra doses if vomiting continues - contact your doctor.",
+      "region": "IN"
+    },
+    {
+      "slug": "cholecalciferol",
+      "generic_name": "Cholecalciferol (Vitamin D3)",
+      "aliases": [
+        { "alias": "Cholecalciferol", "kind": "generic" },
+        { "alias": "Vitamin D3", "kind": "generic" },
+        { "alias": "Calcirol", "kind": "brand" },
+        { "alias": "Uprise D3", "kind": "brand" }
+      ],
+      "strengths": ["1000 IU", "60000 IU"],
+      "forms": ["Tablet", "Sachet", "Injection"],
+      "uses": "Treats or prevents vitamin D deficiency and supports bone and muscle health.",
+      "precautions": "Very high doses over long periods can raise blood calcium. Tell your doctor about kidney stones or previously high calcium.",
+      "side_effects": "Usually none at recommended doses; excess can cause nausea, constipation, thirst and confusion.",
+      "prescription_notes": "Take as prescribed, often with a meal containing some fat. Do not take extra sachets or tablets without checking vitamin D levels.",
+      "region": "IN"
+    },
+    {
+      "slug": "oral-rehydration-salts",
+      "generic_name": "Oral Rehydration Salts (ORS)",
+      "aliases": [
+        { "alias": "Oral Rehydration Salts", "kind": "generic" },
+        { "alias": "ORS", "kind": "generic" },
+        { "alias": "Electral", "kind": "brand" }
+      ],
+      "strengths": ["1 sachet"],
+      "forms": ["Sachet"],
+      "uses": "Replaces water and salts lost through diarrhoea or vomiting to prevent dehydration.",
+      "precautions": "Mix exactly one sachet in the volume of clean water stated on the packet; do not add sugar or salt. Seek urgent care for severe dehydration, blood in stool or persistent vomiting.",
+      "side_effects": "Rarely nausea or bloating if drunk too quickly.",
+      "prescription_notes": "Sip frequently. Discard any prepared solution as instructed on the packet.",
+      "region": "IN"
+    },
+    {
+      "slug": "diclofenac",
+      "generic_name": "Diclofenac",
+      "aliases": [
+        { "alias": "Diclofenac", "kind": "generic" },
+        { "alias": "Voveran", "kind": "brand" },
+        { "alias": "Voltaren", "kind": "brand" }
+      ],
+      "strengths": ["50 mg", "75 mg"],
+      "forms": ["Tablet", "Injection", "Gel"],
+      "uses": "Relieves pain and inflammation in joints and muscles, including arthritis and injury.",
+      "precautions": "Take with food. Avoid with stomach ulcers, kidney disease, heart failure or late pregnancy. Ask about heart risk with long-term use.",
+      "side_effects": "Stomach pain, heartburn and nausea; less often ulcers, kidney or heart problems.",
+      "prescription_notes": "Use exactly as prescribed, usually for the shortest time possible. Do not combine with other anti-inflammatory painkillers.",
+      "region": "IN"
+    },
+    {
+      "slug": "cefixime",
+      "generic_name": "Cefixime",
+      "aliases": [
+        { "alias": "Cefixime", "kind": "generic" },
+        { "alias": "Taxim-O", "kind": "brand" },
+        { "alias": "Zifi", "kind": "brand" }
+      ],
+      "strengths": ["100 mg", "200 mg"],
+      "forms": ["Tablet", "Syrup"],
+      "uses": "An antibiotic for certain bacterial infections such as urinary, throat and chest infections.",
+      "precautions": "A penicillin allergy may increase the risk of a reaction. It does not treat viral infections. Complete the prescribed course.",
+      "side_effects": "Diarrhoea, stomach pain and nausea; less often rash or a severe gut infection.",
+      "prescription_notes": "Take as prescribed with or without food. Finish the full course.",
+      "region": "IN"
+    }
+  ]
+}

@@ -15,6 +15,7 @@ from app.config import settings
 from app.core.deps import get_current_user
 from app.database import get_db
 from app.models import ChatMessage, Explanation, Report, TestResult, User
+from app.models.user import utcnow
 from app.schemas.report import (
     AnalyzeResponse,
     CHAT_DISCLAIMER,
@@ -30,6 +31,7 @@ from app.schemas.report import (
     ReportListResponse,
     ReportSummary,
     TestResultOut,
+    TestResultUpdate,
 )
 from app.utils.files import safe_original_name, store_upload, validate_upload
 from services.ai.llm_provider import get_provider
@@ -321,6 +323,119 @@ def analyze_report(
         abnormal_count=sum(1 for r in report.results if r.status in ABNORMAL_STATUSES),
         results=results,
     )
+
+
+def _format_number(value: float) -> str:
+    """Compact, locale-independent rendering used for corrected values."""
+    return f"{value:g}"
+
+
+def _default_range_text(low: Optional[float], high: Optional[float]) -> str:
+    if low is not None and high is not None:
+        return f"{_format_number(low)} - {_format_number(high)}"
+    if low is not None:
+        return f">= {_format_number(low)}"
+    if high is not None:
+        return f"<= {_format_number(high)}"
+    return ""
+
+
+@router.patch("/{report_id}/results/{result_id}", response_model=TestResultOut)
+def correct_result(
+    report_id: int,
+    result_id: int,
+    payload: TestResultUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> TestResultOut:
+    """Apply a manual correction to one extracted result and re-classify it.
+
+    Only the fields present in the request are changed. After the edit the
+    deterministic analyser runs again, and any explanation generated from the
+    old values is deleted so stale text is never shown next to a new number.
+    """
+    if not payload.model_fields_set:
+        raise HTTPException(
+            status_code=422,
+            detail="No fields to update. Send at least one value to correct.",
+        )
+
+    report = _load_report(db, current_user.id, report_id)
+    if report.status != "completed":
+        raise HTTPException(
+            status_code=400,
+            detail="Only completed reports can be corrected.",
+        )
+
+    stored = next((result for result in report.results if result.id == result_id), None)
+    if stored is None:
+        raise HTTPException(status_code=404, detail="Result not found.")
+
+    fields = payload.model_fields_set
+    if "test_name" in fields and payload.test_name is not None:
+        stored.test_name = payload.test_name
+    if "unit" in fields:
+        stored.unit = payload.unit or ""
+    if "range_unit" in fields:
+        stored.range_unit = payload.range_unit or ""
+    if "value" in fields:
+        stored.value = payload.value
+    if "range_low" in fields:
+        stored.range_low = payload.range_low
+    if "range_high" in fields:
+        stored.range_high = payload.range_high
+
+    if stored.range_low is not None and stored.range_high is not None:
+        if stored.range_low > stored.range_high:
+            raise HTTPException(
+                status_code=422,
+                detail="The lower reference bound cannot be greater than the upper bound.",
+            )
+
+    # Keep the display strings in step with the edited numbers, unless the
+    # client sent its own text for them.
+    if "value_text" in fields:
+        stored.value_text = payload.value_text or ""
+    elif "value" in fields:
+        stored.value_text = (
+            _format_number(stored.value) if stored.value is not None else ""
+        )
+
+    if "range_text" in fields:
+        stored.range_text = payload.range_text or ""
+    elif fields & {"range_low", "range_high"}:
+        stored.range_text = _default_range_text(stored.range_low, stored.range_high)
+
+    parsed = ParsedResult(
+        test_name=stored.test_name,
+        raw_name=stored.raw_name,
+        canonical_name=stored.canonical_name,
+        value=stored.value,
+        value_text=stored.value_text,
+        unit=stored.unit,
+        range_low=stored.range_low,
+        range_high=stored.range_high,
+        range_text=stored.range_text,
+        range_unit=stored.range_unit,
+        report_flag=stored.report_flag,
+        confidence=stored.confidence,
+        source_page=stored.source_page,
+        notes=["Value corrected manually; classification recomputed."],
+    )
+    analysis = analyze_result(parsed)
+    stored.status = analysis.status
+    stored.critical_flag = analysis.critical_flag
+    stored.unit_converted = analysis.unit_converted
+    stored.notes = analysis.notes
+    stored.manually_corrected = True
+    stored.corrected_at = utcnow()
+
+    db.execute(delete(Explanation).where(Explanation.result_id == stored.id))
+    db.commit()
+    db.refresh(stored)
+    # The deleted explanations must not be served from the identity map.
+    db.expire(stored, ["explanations"])
+    return _result_out(stored)
 
 
 @router.post("/{report_id}/explain", response_model=ExplainResponse)

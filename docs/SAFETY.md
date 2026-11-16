@@ -3,7 +3,9 @@
 ## Medical safety
 
 1. MediExplain AI is **informational and educational**, not a diagnostic system.
-2. It never recommends medicines, dosages or treatments.
+2. It never recommends or prescribes medicines, dosages or treatments. The medicine
+   engine only explains a medicine the user names or photographs; it does not
+   suggest what to take.
 3. Every flagged value shows the **original laboratory reference range**.
 4. An out-of-range result is explicitly distinguished from a disease diagnosis.
 5. Critical-value flags use a configurable rule table and escalate to clear urgent-care guidance — never to AI reassurance.
@@ -29,6 +31,19 @@ The system prompt (`backend/services/ai/prompts.py`) enforces:
 - Answer in the user's selected language.
 
 The service validates that no numeric value from the report is altered in the returned text where it can be checked; the canonical values shown in the UI always come from the database, not the LLM.
+
+### Medicine intelligence guardrails
+
+- The medicine engine **never provides dosing**. No dosage field exists in the API
+  or database, and openFDA's `dosage_and_administration` section is never imported.
+- `prescription_notes` explain how to *read* a prescription (e.g. "take with meals
+  as prescribed"), not how much to take. A test asserts no `N mg` instruction
+  appears there.
+- Every response carries a disclaimer that brand-name matching from a photo can be
+  wrong and must be confirmed on the packet or with a pharmacist.
+- Curated seed entries are labelled **Curated summary** (`verified: false`) until
+  an explicit openFDA verification succeeds; the UI never presents unverified text
+  as label-confirmed.
 
 ## Privacy and security
 

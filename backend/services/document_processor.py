@@ -22,17 +22,10 @@ class DocumentResult:
     canonicals: set[str] = field(default_factory=set)
 
 
-def process_document(path: Path, extension: str) -> DocumentResult:
-    ext = extension.lower()
-    if ext == ".pdf":
-        extraction = pdf_extractor.extract_pdf(path)
-        table_lines = table_extractor.extract_table_lines(path)
-    elif ext in {".jpg", ".jpeg", ".png"}:
-        extraction = pdf_extractor.extract_image(path)
-        table_lines = []
-    else:
-        raise ProcessingError(f"Unsupported document type: {extension}")
-
+def _parse_extraction(
+    extraction: pdf_extractor.PdfExtraction,
+    table_lines: list[tuple[int, str]],
+) -> list[ParsedResult]:
     parsed: list[ParsedResult] = []
     for page in extraction.pages:
         lines = normalize_text(page.text)
@@ -47,6 +40,21 @@ def process_document(path: Path, extension: str) -> DocumentResult:
         if result is not None:
             result.notes.append("Extracted from a table row.")
             parsed.append(result)
+    return parsed
+
+
+def process_document(path: Path, extension: str) -> DocumentResult:
+    ext = extension.lower()
+    if ext == ".pdf":
+        extraction = pdf_extractor.extract_pdf(path)
+        table_lines = table_extractor.extract_table_lines(path)
+    elif ext in {".jpg", ".jpeg", ".png"}:
+        extraction = pdf_extractor.extract_image(path)
+        table_lines = []
+    else:
+        raise ProcessingError(f"Unsupported document type: {extension}")
+
+    parsed = _parse_extraction(extraction, table_lines)
 
     results = deduplicate(parsed)
     canonicals = {
@@ -57,10 +65,17 @@ def process_document(path: Path, extension: str) -> DocumentResult:
 
     warning = ""
     if not results:
-        warning = (
-            "No laboratory results could be extracted automatically. The layout may "
-            "be unsupported or the scan may be unclear. Please check the original report."
-        )
+        if ext in {".jpg", ".jpeg", ".png"}:
+            warning = (
+                "No laboratory results could be extracted from this photo. Make sure "
+                "the report is upright, in focus, well lit and fills the frame, then "
+                "try again or upload a PDF with selectable text."
+            )
+        else:
+            warning = (
+                "No laboratory results could be extracted automatically. The layout may "
+                "be unsupported or the scan may be unclear. Please check the original report."
+            )
 
     return DocumentResult(
         results=results,

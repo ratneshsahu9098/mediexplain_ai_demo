@@ -2,19 +2,24 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowLeft,
+  CheckCircle2,
   FileText,
   Info,
   Languages,
   Loader2,
+  Pencil,
+  RefreshCw,
   Sparkles,
   Trash2,
+  X,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import Disclaimer from '../components/Disclaimer.jsx'
 import ExplanationText from '../components/ExplanationText.jsx'
 import ReportChat from '../components/ReportChat.jsx'
+import ResultEditor from '../components/ResultEditor.jsx'
 import Spinner from '../components/Spinner.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
 import { api } from '../services/api.js'
@@ -55,6 +60,12 @@ export default function Report() {
   const [explainError, setExplainError] = useState('')
   const [provider, setProvider] = useState('')
   const [deleting, setDeleting] = useState(false)
+  const [analyzing, setAnalyzing] = useState(false)
+  const [analyzeError, setAnalyzeError] = useState('')
+  const [editingId, setEditingId] = useState(null)
+  const [savingCorrection, setSavingCorrection] = useState(false)
+  const [correctionError, setCorrectionError] = useState('')
+  const [correctionNotice, setCorrectionNotice] = useState('')
 
   useEffect(() => {
     let active = true
@@ -62,6 +73,9 @@ export default function Report() {
     setLoadError('')
     setReport(null)
     setExplanationMap({})
+    setEditingId(null)
+    setCorrectionError('')
+    setCorrectionNotice('')
 
     api
       .getReport(reportId)
@@ -118,6 +132,78 @@ export default function Report() {
       setExplainError(error.message || 'Could not generate explanations.')
     } finally {
       setExplaining(false)
+    }
+  }
+
+  async function rerunAnalysis() {
+    setAnalyzing(true)
+    setAnalyzeError('')
+    try {
+      const data = await api.analyze(reportId)
+      setReport((current) =>
+        current
+          ? {
+              ...current,
+              results: data.results,
+              abnormal_count: data.abnormal_count,
+              result_count: data.results.length,
+            }
+          : current,
+      )
+    } catch (error) {
+      setAnalyzeError(error.message || 'Could not re-run the analysis.')
+    } finally {
+      setAnalyzing(false)
+    }
+  }
+
+  function openEditor(resultId) {
+    setEditingId(resultId)
+    setCorrectionError('')
+    setCorrectionNotice('')
+  }
+
+  function closeEditor() {
+    setEditingId(null)
+    setCorrectionError('')
+  }
+
+  async function saveCorrection(resultId, patch) {
+    setSavingCorrection(true)
+    setCorrectionError('')
+    try {
+      const updated = await api.updateResult(reportId, resultId, patch)
+      setReport((current) => {
+        if (!current) return current
+        const results = current.results.map((item) =>
+          item.id === resultId ? updated : item,
+        )
+        return {
+          ...current,
+          results,
+          result_count: results.length,
+          abnormal_count: results.filter(
+            (item) => item.status === 'LOW' || item.status === 'HIGH',
+          ).length,
+        }
+      })
+      setExplanationMap((current) => {
+        if (!(resultId in current)) return current
+        const next = { ...current }
+        delete next[resultId]
+        return next
+      })
+      setEditingId(null)
+      setCorrectionNotice(
+        `${updated.test_name} corrected — status is now ${updated.status}.` +
+          (resultId in explanationMap
+            ? ' Its previous explanation was cleared; regenerate explanations to refresh it.'
+            : ''),
+      )
+    } catch (error) {
+      setCorrectionError(error.message || 'Could not save the correction.')
+    } finally {
+      setSavingCorrection(false)
     }
   }
 
@@ -182,10 +268,26 @@ export default function Report() {
             </p>
           </div>
 
-          <button type="button" onClick={deleteReport} disabled={deleting} className="btn-ghost shrink-0 text-rose-600 hover:bg-rose-50">
-            {deleting ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <Trash2 size={15} aria-hidden="true" />}
-            {deleting ? 'Deleting…' : 'Delete report'}
-          </button>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={rerunAnalysis}
+              disabled={analyzing || report.status !== 'completed'}
+              className="btn-ghost"
+              title="Re-run the deterministic range comparison on the stored values"
+            >
+              {analyzing ? (
+                <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+              ) : (
+                <RefreshCw size={15} aria-hidden="true" />
+              )}
+              {analyzing ? 'Analyzing…' : 'Re-run analysis'}
+            </button>
+            <button type="button" onClick={deleteReport} disabled={deleting} className="btn-ghost text-rose-600 hover:bg-rose-50">
+              {deleting ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <Trash2 size={15} aria-hidden="true" />}
+              {deleting ? 'Deleting…' : 'Delete report'}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -203,6 +305,28 @@ export default function Report() {
         <div className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           <Info size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
           <span>{report.error_message}</span>
+        </div>
+      ) : null}
+
+      {analyzeError ? (
+        <div className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+          <AlertCircle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <span>{analyzeError}</span>
+        </div>
+      ) : null}
+
+      {correctionNotice ? (
+        <div className="flex items-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+          <CheckCircle2 size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <span className="flex-1">{correctionNotice}</span>
+          <button
+            type="button"
+            onClick={() => setCorrectionNotice('')}
+            className="rounded-lg p-1 text-emerald-700 hover:bg-emerald-100"
+            aria-label="Dismiss correction notice"
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
         </div>
       ) : null}
 
@@ -246,7 +370,8 @@ export default function Report() {
           <div>
             <h2 className="section-title">Extracted results</h2>
             <p className="muted mt-0.5">
-              Values are shown exactly as extracted. Ranges come from this report only.
+              Values are shown as extracted. If a value does not match the original
+              report, correct it — the status is recalculated.
             </p>
           </div>
           <span className="text-xs text-slate-400">Status is rule-based</span>
@@ -271,36 +396,69 @@ export default function Report() {
                     <th scope="col" className="px-4 py-3 font-semibold">Result</th>
                     <th scope="col" className="px-4 py-3 font-semibold">Reference range</th>
                     <th scope="col" className="px-5 py-3 font-semibold">Status</th>
+                    <th scope="col" className="px-5 py-3 text-right font-semibold">Correct</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {report.results.map((result) => (
-                    <tr key={result.id} className="align-top hover:bg-slate-50/60">
-                      <td className="px-5 py-3.5">
-                        <p className="font-medium text-slate-900">{result.test_name}</p>
-                        {result.raw_name && result.raw_name !== result.test_name ? (
-                          <p className="mt-0.5 text-[11px] text-slate-400">As printed: {result.raw_name}</p>
-                        ) : null}
-                        {result.notes ? (
-                          <p className="mt-1 max-w-md text-[11px] leading-relaxed text-slate-400">
-                            {result.notes}
-                          </p>
-                        ) : null}
-                      </td>
-                      <td className="px-4 py-3.5 font-medium text-slate-800">{resultValue(result)}</td>
-                      <td className="px-4 py-3.5 text-slate-600">{rangeLabel(result)}</td>
-                      <td className="px-5 py-3.5">
-                        <div className="flex flex-col items-start gap-1.5">
-                          <StatusBadge status={result.status} size="sm" />
-                          {result.critical_flag ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
-                              <AlertTriangle size={11} aria-hidden="true" />
-                              Critical rule
+                    <Fragment key={result.id}>
+                      <tr className="align-top hover:bg-slate-50/60">
+                        <td className="px-5 py-3.5">
+                          <p className="font-medium text-slate-900">{result.test_name}</p>
+                          {result.raw_name && result.raw_name !== result.test_name ? (
+                            <p className="mt-0.5 text-[11px] text-slate-400">As printed: {result.raw_name}</p>
+                          ) : null}
+                          {result.manually_corrected ? (
+                            <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-medical-50 px-2 py-0.5 text-[10px] font-semibold text-medical-700 ring-1 ring-inset ring-medical-200">
+                              <Pencil size={9} aria-hidden="true" />
+                              Corrected
                             </span>
                           ) : null}
-                        </div>
-                      </td>
-                    </tr>
+                          {result.notes ? (
+                            <p className="mt-1 max-w-md text-[11px] leading-relaxed text-slate-400">
+                              {result.notes}
+                            </p>
+                          ) : null}
+                        </td>
+                        <td className="px-4 py-3.5 font-medium text-slate-800">{resultValue(result)}</td>
+                        <td className="px-4 py-3.5 text-slate-600">{rangeLabel(result)}</td>
+                        <td className="px-5 py-3.5">
+                          <div className="flex flex-col items-start gap-1.5">
+                            <StatusBadge status={result.status} size="sm" />
+                            {result.critical_flag ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
+                                <AlertTriangle size={11} aria-hidden="true" />
+                                Critical rule
+                              </span>
+                            ) : null}
+                          </div>
+                        </td>
+                        <td className="px-5 py-3.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => openEditor(result.id)}
+                            className="btn-ghost px-2.5 py-1 text-xs"
+                            aria-label={`Correct ${result.test_name}`}
+                          >
+                            <Pencil size={13} aria-hidden="true" />
+                            Edit
+                          </button>
+                        </td>
+                      </tr>
+                      {editingId === result.id ? (
+                        <tr>
+                          <td colSpan={5} className="px-5 pb-4 pt-0">
+                            <ResultEditor
+                              result={result}
+                              saving={savingCorrection}
+                              error={correctionError}
+                              onCancel={closeEditor}
+                              onSave={(patch) => saveCorrection(result.id, patch)}
+                            />
+                          </td>
+                        </tr>
+                      ) : null}
+                    </Fragment>
                   ))}
                 </tbody>
               </table>
@@ -314,6 +472,12 @@ export default function Report() {
                       <p className="font-medium text-slate-900">{result.test_name}</p>
                       <p className="mt-0.5 text-lg font-semibold text-slate-800">{resultValue(result)}</p>
                       <p className="text-xs text-slate-500">Ref: {rangeLabel(result)}</p>
+                      {result.manually_corrected ? (
+                        <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-medical-50 px-2 py-0.5 text-[10px] font-semibold text-medical-700 ring-1 ring-inset ring-medical-200">
+                          <Pencil size={9} aria-hidden="true" />
+                          Corrected
+                        </span>
+                      ) : null}
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1.5">
                       <StatusBadge status={result.status} size="sm" />
@@ -323,10 +487,30 @@ export default function Report() {
                           Critical
                         </span>
                       ) : null}
+                      <button
+                        type="button"
+                        onClick={() => openEditor(result.id)}
+                        className="btn-ghost px-2 py-1 text-[11px]"
+                        aria-label={`Correct ${result.test_name}`}
+                      >
+                        <Pencil size={12} aria-hidden="true" />
+                        Edit
+                      </button>
                     </div>
                   </div>
                   {result.notes ? (
                     <p className="mt-2 text-[11px] leading-relaxed text-slate-400">{result.notes}</p>
+                  ) : null}
+                  {editingId === result.id ? (
+                    <div className="mt-3">
+                      <ResultEditor
+                        result={result}
+                        saving={savingCorrection}
+                        error={correctionError}
+                        onCancel={closeEditor}
+                        onSave={(patch) => saveCorrection(result.id, patch)}
+                      />
+                    </div>
                   ) : null}
                 </li>
               ))}

@@ -24,7 +24,30 @@ uvicorn app.main:app --reload --port 8000
 - Swagger UI: <http://localhost:8000/docs>
 - Health: <http://localhost:8000/api/health>
 
-The SQLite database (`backend/mediexplain.db`) and the `data/` directories are created automatically on first start.
+PostgreSQL is required. Start it from the repository root before the API:
+
+```powershell
+docker compose up -d postgres
+```
+
+The API applies Alembic migrations automatically on startup (`AUTO_MIGRATE=true`).
+The `data/` directories are created automatically on first start.
+
+For a quick SQLite fallback without Docker, set
+`DATABASE_URL=sqlite:///./mediexplain.db`; the schema is then created from the
+models. SQLite is also what the test suite uses.
+
+### Database migrations
+
+```powershell
+cd backend
+.\.venv\Scripts\Activate.ps1
+alembic upgrade head          # apply pending migrations
+alembic revision --autogenerate -m "describe change"
+```
+
+Model changes must be captured in a migration before they are used against
+PostgreSQL.
 
 ## Configuration
 
@@ -34,7 +57,8 @@ All settings come from environment variables / `.env` (see `../.env.example`).
 |----------|---------|-------------|
 | `SECRET_KEY` | dev value | JWT signing key — **change in production** |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `1440` | Token lifetime |
-| `DATABASE_URL` | `sqlite:///./mediexplain.db` | SQLAlchemy URL |
+| `DATABASE_URL` | `postgresql+psycopg://mediexplain:mediexplain@localhost:5432/mediexplain` | SQLAlchemy URL (SQLite fallback supported) |
+| `AUTO_MIGRATE` | `true` | Run `alembic upgrade head` on startup |
 | `UPLOAD_DIR` | `../data/uploads` | Private upload storage |
 | `MAX_UPLOAD_MB` | `15` | Max upload size |
 | `MAX_PDF_PAGES` | `25` | Max pages processed |
@@ -48,6 +72,11 @@ All settings come from environment variables / `.env` (see `../.env.example`).
 | `OPENROUTER_SITE_URL` | empty | Optional attribution header |
 | `CLOUD_LLM_API_KEY` | empty | Other hosted provider key (optional) |
 | `CLOUD_LLM_MODEL` | empty | Other hosted model name |
+| `MEDICINE_AUTOLOAD_SEED` | `true` | Seed the medicine table when it is empty |
+| `MEDICINE_LOOKUP_TIMEOUT_SECONDS` | `6` | openFDA / RxNorm request timeout |
+| `OPENFDA_API_KEY` | empty | Optional; raises the openFDA rate limit |
+| `OPENFDA_BASE_URL` | `https://api.fda.gov/drug/label.json` | Drug label endpoint |
+| `RXNORM_BASE_URL` | `https://rxnav.nlm.nih.gov/REST/drugs.json` | RxNorm name lookup |
 
 ## Processing pipeline
 
@@ -104,7 +133,13 @@ Unit conversion is applied only when the value unit and reference-range unit dif
 | `GET` | `/api/reports/{id}/results` | Own results |
 | `POST` | `/api/reports/{id}/analyze` | Re-run analysis |
 | `POST` | `/api/reports/{id}/explain` | Generate explanations (`?language=en`) |
+| `PATCH` | `/api/reports/{id}/results/{result_id}` | Correct an extracted value |
 | `DELETE` | `/api/reports/{id}` | Delete report + file |
+| `GET` | `/api/medicines` | Browse medicine reference set |
+| `GET` | `/api/medicines/search` | `?q=` brand/generic search |
+| `POST` | `/api/medicines/scan` | `multipart/form-data` photo of packaging |
+| `GET` | `/api/medicines/{id}` | Uses, precautions, side effects, sources |
+| `POST` | `/api/medicines/{id}/verify` | Verify against openFDA + RxNorm |
 
 ### Example: register, upload and explain
 
@@ -175,8 +210,12 @@ The suite covers:
 - Number/unit/range parsing (`tests/test_parser.py`)
 - LOW/HIGH/NORMAL/UNKNOWN classification and unit conversion (`tests/test_analyzer.py`)
 - Auth + upload → analyze → explain flow with an in-memory DB and a synthetic PDF (`tests/test_api_flow.py`)
+- Medicine matching, OCR scanning and label verification parsing (`tests/test_medicine_search.py`)
+- Medicine API auth, search, detail, browse, verify/cache and photo scan (`tests/test_medicines_api.py`)
 
-AI calls are mocked/disabled in tests, so no Ollama instance is required.
+The full suite is **75 tests**. AI calls are mocked/disabled in tests, so no
+Ollama instance is required, and the OCR tests skip automatically when
+Tesseract is not installed.
 
 ## Adding a new laboratory test
 
@@ -190,3 +229,6 @@ AI calls are mocked/disabled in tests, so no Ollama instance is required.
 - Uploaded files are stored under `UPLOAD_DIR`, never inside a static web directory.
 - The LLM never changes extracted values; it receives them read-only as context.
 - Explanations are explicitly labelled as AI-generated, unverified educational content.
+- Medicine information never includes dosing advice: there is no dosage field, and
+  openFDA's `dosage_and_administration` section is deliberately not imported.
+- Medicine photos are OCR'd in memory and are never written to disk.

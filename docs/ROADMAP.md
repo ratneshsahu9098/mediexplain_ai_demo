@@ -12,7 +12,7 @@
 - [x] Structured extraction of test / value / unit / range
 - [x] Rule-based LOW / HIGH / NORMAL / UNKNOWN classification
 - [x] Deterministic + LLM explanation service
-- [x] Backend test suite (37 tests passing)
+- [x] Backend test suite (75 tests passing)
 - [x] React frontend (landing, auth, dashboard, upload, report)
 - [x] AI explanation UI with language selection
 
@@ -30,11 +30,22 @@ all through the web UI.
 ### Phase 3 — Advanced major project
 
 - [ ] Medical knowledge base (MedlinePlus / NIH / NHS / WHO)
-- [ ] Embeddings + ChromaDB retrieval
+- [ ] Embeddings + Qdrant retrieval
 - [ ] RAG answers with source citations
 - [ ] Multi-report comparison
 - [ ] PDF export with disclaimer
 - [ ] Local/cloud AI switching in UI
+
+### Phase 4 — Medicine intelligence engine
+
+- [x] Curated medicine reference dataset (22 medicines, India-relevant brands)
+- [x] Rule-based brand/generic search with confidence scoring
+- [x] Medicine packaging photo upload + OCR identification
+- [x] Strength detection from photo text (same/adjacent line fallback)
+- [x] Uses, precautions, side effects, prescription-reading notes
+- [x] Source attribution + "Curated summary" vs "Verified label" state
+- [x] Optional openFDA + RxNorm verification with DB caching
+- [x] Hard no-dosing constraint (no dosage field, label dosing never imported)
 
 ## 10-week schedule
 
@@ -61,6 +72,7 @@ all through the web UI.
 ### Backend
 - [x] FastAPI scaffolding
 - [x] Database models
+- [x] PostgreSQL + Alembic migrations
 - [x] Authentication
 - [x] Report upload API
 
@@ -69,12 +81,19 @@ all through the web UI.
 - [x] OCR fallback
 - [x] Structured test extraction
 - [x] Reference-range validation
+- [x] Manual correction of extracted values (re-analysis + stale-explanation cleanup)
 
 ### AI
 - [x] Ollama/Qwen provider + fallback
 - [x] Explanation generation
 - [ ] RAG knowledge base
 - [x] Report chatbot (grounded, safety refusals, offline fallback)
+
+### Medicines
+- [x] Seed dataset auto-load on startup
+- [x] Search / browse / scan / verify endpoints
+- [x] Medicine UI (search, photo scan, detail, verify)
+- [ ] Expand the curated dataset beyond 22 medicines
 
 ### Advanced
 - [ ] History + comparison UI

@@ -1,0 +1,46 @@
+# Local development infrastructure for MediExplain AI.
+#
+# Start the database:
+#   docker compose up -d postgres
+#
+# Postgres is required by the backend. Qdrant is optional and only needed once
+# the RAG knowledge base is implemented, so it is behind the "rag" profile:
+#   docker compose --profile rag up -d
+#
+# Credentials here are development-only. Override them with environment
+# variables or a root-level .env file for anything shared.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mediexplain-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mediexplain}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mediexplain}
+      POSTGRES_DB: ${POSTGRES_DB:-mediexplain}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # Reserved for the Phase 3 RAG knowledge base. Nothing uses it yet.
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: mediexplain-qdrant
+    restart: unless-stopped
+    profiles: ["rag"]
+    ports:
+      - "6333:6333"  # REST
+      - "6334:6334"  # gRPC
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+volumes:
+  postgres_data:
+  qdrant_data:

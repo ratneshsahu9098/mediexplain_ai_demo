@@ -13,7 +13,7 @@ Authorization: Bearer <access_token>
 ### `GET /api/health`
 
 ```json
-{ "status": "ok", "app": "MediExplain AI", "version": "0.1.0", "ai_provider": "ollama" }
+{ "status": "ok", "app": "MediExplain AI", "version": "0.1.0", "ai_provider": "ollama:qwen2.5:3b", "ocr_available": true }
 ```
 
 ## Auth
@@ -110,6 +110,29 @@ Full report with results and any stored explanations.
 
 Re-runs the deterministic analyzer against the stored extraction and returns the updated results. Idempotent.
 
+### `PATCH /api/reports/{id}/results/{result_id}`
+
+Manual correction of one extracted result. Only the fields you send are changed;
+send `null` to clear a numeric field.
+
+```json
+{ "value": 14.2, "range_low": 13, "range_high": 17 }
+```
+
+Accepted fields: `test_name`, `value`, `unit`, `range_low`, `range_high`,
+`range_unit`, `range_text`, `value_text`.
+
+After saving:
+
+- the deterministic analyzer reclassifies the result (`status`, `critical_flag`,
+  `notes`) and `value_text`/`range_text` are regenerated unless supplied;
+- the row is marked `manually_corrected: true` with a `corrected_at` timestamp;
+- explanations generated from the old values are deleted, so stale text is never
+  shown beside a new number.
+
+`422` for an empty body or an inverted interval (`range_low > range_high`);
+`404` if the report or result does not belong to you.
+
 ### `POST /api/reports/{id}/explain?language=en`
 
 Languages: `en`, `hi`, `hinglish`.
@@ -183,6 +206,129 @@ Languages: `en`, `hi`, `hinglish`.
 ### `DELETE /api/reports/{id}`
 
 `204 No Content`. Deletes the database record and the stored file.
+
+## Medicines (Phase 4)
+
+All medicine endpoints require `Authorization: Bearer <token>`. Reference data
+comes from a curated local seed set (`backend/data/medicines/seed.json`, loaded
+automatically on first start) and can be verified against openFDA + RxNorm on
+demand. **No endpoint returns or accepts dosing instructions**; `prescription_notes`
+only explains how to *read* the prescription on the packet.
+
+### `GET /api/medicines`
+
+Browse the reference set (default 50, `limit` 1–100).
+
+```json
+{
+  "query": "",
+  "total": 22,
+  "results": [
+    {
+      "id": 1,
+      "slug": "paracetamol",
+      "generic_name": "Paracetamol (Acetaminophen)",
+      "brand_names": ["Crocin", "Dolo 650", "Calpol", "Tylenol"],
+      "strengths": ["500 mg", "650 mg"],
+      "forms": ["Tablet", "Syrup"],
+      "verified": false,
+      "source_name": "MediExplain curated summary",
+      "region": "IN",
+      "confidence": 1.0,
+      "match_type": "browse",
+      "matched_text": "Paracetamol (Acetaminophen)"
+    }
+  ],
+  "disclaimer": "Educational medicine information only..."
+}
+```
+
+### `GET /api/medicines/search?q=crocin&limit=10`
+
+Deterministic, rule-based ranking — no LLM. Match order is exact → prefix →
+contains → guarded fuzzy (aliases shorter than 5 compact characters are never
+fuzzy-matched), so the same query always returns the same result.
+
+```json
+{
+  "query": "crocin",
+  "total": 1,
+  "results": [
+    { "id": 1, "generic_name": "Paracetamol (Acetaminophen)", "confidence": 0.99, "match_type": "exact", "matched_text": "Crocin" }
+  ],
+  "disclaimer": "..."
+}
+```
+
+`match_type` is one of `exact`, `prefix`, `contains`, `fuzzy`, `browse`.
+
+### `POST /api/medicines/scan`
+
+`multipart/form-data` with `file` = JPG or PNG photograph of the packaging.
+The image is OCR'd in memory and never stored.
+
+```json
+{
+  "ocr_text": "GLYCOMET 500\nMetformin Hydrochloride\nTablets 500 mg",
+  "ocr_confidence": 95.4,
+  "candidates": [
+    {
+      "id": 4,
+      "generic_name": "Metformin",
+      "confidence": 0.99,
+      "matched_text": "GLYCOMET 500",
+      "detected_strength": "500 mg"
+    }
+  ],
+  "warning": null,
+  "disclaimer": "..."
+}
+```
+
+`detected_strength` is read from the same line, an adjacent line, or the only
+strength visible in the photo. A `warning` is set when nothing matched or the
+top confidence is below `0.7`. `415` for a PDF, `422` for an unreadable image,
+`503` when Tesseract is not installed.
+
+### `GET /api/medicines/{id}`
+
+Educational detail plus source attribution:
+
+```json
+{
+  "generic_name": "Metformin",
+  "uses": "Lowers blood sugar in type 2 diabetes...",
+  "precautions": "...",
+  "side_effects": "...",
+  "prescription_notes": "Take with or just after meals as prescribed...",
+  "aliases": [{ "alias": "Glycomet", "kind": "brand" }],
+  "source_name": "MediExplain curated summary",
+  "source_url": "",
+  "external_source": null,
+  "external_url": null,
+  "external": null,
+  "disclaimer": "..."
+}
+```
+
+`verified: false` means the text is a curated educational summary, not confirmed
+against a live drug label.
+
+### `POST /api/medicines/{id}/verify?force=false`
+
+Fetches the openFDA drug label and RxNorm names, caches the result in the
+database, and returns the detail payload with:
+
+- `verified: true`, `external_source`, `external_url` (DailyMed link),
+  `external_fetched_at`;
+- `external` — `indications`, `warnings`, `adverse_reactions`,
+  `related_names`, `label_id`, `effective_time`;
+- `verification` — `{"status": "verified" | "cached" | "unavailable", "message": "..."}`.
+
+`dosage_and_administration` is deliberately never imported. Repeat calls return
+`status: "cached"`; pass `force=true` to re-fetch. When the network is
+unavailable the endpoint still returns `200` with `status: "unavailable"` and
+the curated summary intact.
 
 ## Error format
 

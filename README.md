@@ -67,7 +67,9 @@ Report-grounded chatbot (RAG + citations in Phase 3)
 | 9 | Medical knowledge base (RAG) | ⏳ Planned (Phase 3) |
 | 10 | Report history | ✅ Implemented |
 | 11 | Report comparison | ⏳ Planned |
-| 12 | Export & sharing (PDF) | ⏳ Planned |
+| 12 | Manual correction of extracted values | ✅ Implemented |
+| 13 | Medicine intelligence (search, photo scan, label verify) | ✅ Implemented |
+| 14 | Export & sharing (PDF) | ⏳ Planned |
 
 Legend: ✅ working code + tests · 🚧 under construction · ⏳ planned.
 
@@ -84,13 +86,16 @@ flowchart LR
     DOC --> OCR[Tesseract fallback]
     DOC --> EXT[Data extraction]
     EXT --> ANA[Rule-based analyzer]
-    ANA --> DB[(SQLite / PostgreSQL)]
+    ANA --> DB[(PostgreSQL)]
     ANA --> EXP[Explanation service]
     EXP --> LLM{AI provider}
     LLM --> OLL[Ollama + Qwen]
     LLM --> OR[OpenRouter]
     LLM --> CLOUD[Cloud LLM API]
-    CHAT[RAG chatbot - planned] --> VEC[(ChromaDB)]
+    CHAT[RAG chatbot - planned] --> VEC[(Qdrant)]
+    API --> MED[Medicine engine]
+    MED --> SEED[(Curated seed set)]
+    MED --> FDA[openFDA + RxNorm]
 ```
 
 Six layers: **frontend → API → processing → analysis → AI → storage**. The AI provider is pluggable, so the app works with a local model or a hosted API without changing business logic.
@@ -101,11 +106,12 @@ Six layers: **frontend → API → processing → analysis → AI → storage**.
 |----------|------------|
 | Frontend | React + Vite, Tailwind CSS, Recharts, Lucide |
 | Backend | Python 3.10+, FastAPI, SQLAlchemy |
-| Database | SQLite (development) → PostgreSQL (production) |
+| Database | PostgreSQL (Alembic migrations); SQLite fallback for tests |
 | PDF extraction | PyMuPDF, pdfplumber |
 | OCR | Tesseract (`pytesseract`) |
 | AI inference | Ollama + Qwen (local), OpenRouter or other hosted LLM |
-| Embeddings / RAG | Sentence Transformers, ChromaDB, LangChain (Phase 3) |
+| Medicine data | Curated seed set + openFDA drug labels + RxNorm |
+| Embeddings / RAG | Sentence Transformers, Qdrant (Phase 3) |
 | Auth | JWT + bcrypt |
 | Deployment | Docker / Docker Compose |
 
@@ -116,13 +122,16 @@ MediExplain/
 ├── backend/                  # FastAPI service + processing pipeline
 │   ├── app/                  # API layer (routes, models, schemas, core)
 │   ├── services/             # Document → analysis → explanation pipeline
+│   ├── services/medicines/   # Medicine search, seeding + label verification
+│   ├── data/medicines/       # Curated medicine reference set (seed.json)
+│   ├── migrations/           # Alembic database migrations
 │   ├── tests/                # Pytest suite
 │   └── README.md
 ├── frontend/                 # React + Vite client (in progress)
 ├── data/                     # Runtime data (git-ignored)
 │   ├── uploads/              # Private uploaded reports
-│   ├── processed/            # Optional processed artifacts
-│   └── vector_db/            # ChromaDB persistence (Phase 3)
+│   └── processed/            # Optional processed artifacts
+├── docker-compose.yml        # PostgreSQL (+ optional Qdrant for Phase 3)
 ├── samples/                  # Synthetic reports for demos and tests
 ├── scripts/                  # Sample-report generator
 ├── docs/                     # Architecture, API, safety notes
@@ -132,7 +141,19 @@ MediExplain/
 
 ## Quick start
 
-### 1. Backend
+### 1. Database (PostgreSQL)
+
+Docker Desktop must be running. From the repository root:
+
+```powershell
+docker compose up -d postgres
+```
+
+This starts PostgreSQL 16 on `localhost:5432` with the development credentials
+from `.env.example`. The API applies Alembic migrations automatically on
+startup, or you can run them manually with `alembic upgrade head`.
+
+### 2. Backend
 
 ```powershell
 cd backend
@@ -145,7 +166,7 @@ uvicorn app.main:app --reload --port 8000
 
 Open API docs: <http://localhost:8000/docs>
 
-Run tests:
+Run tests (they use an isolated SQLite database and need no Docker):
 
 ```powershell
 cd backend
@@ -153,7 +174,7 @@ cd backend
 pytest -q
 ```
 
-### 2. AI provider (optional)
+### 3. AI provider (optional)
 
 Explanations fall back to safe, deterministic templates when no model is available. To enable local AI:
 
@@ -177,7 +198,7 @@ OpenRouter model slug can be used via `OPENROUTER_MODEL`. The key is read
 server-side only and is never exposed to the frontend; failed requests fall back
 to template explanations.
 
-### 3. Frontend
+### 4. Frontend
 
 ```powershell
 cd frontend
@@ -189,7 +210,7 @@ npm run dev
 Open <http://localhost:5173>. The client expects the API at `http://localhost:8000`
 (change `VITE_API_BASE_URL` if needed).
 
-### 4. Synthetic sample reports
+### 5. Synthetic sample reports
 
 ```powershell
 backend\.venv\Scripts\python.exe scripts\generate_sample_reports.py
@@ -198,7 +219,7 @@ backend\.venv\Scripts\python.exe scripts\generate_sample_reports.py
 This creates `samples/sample_cbc_report.pdf` and `samples/sample_lipid_report.pdf`.
 All values are fabricated — see [`samples/README.md`](samples/README.md).
 
-### 5. Demo account (optional)
+### 6. Demo account (optional)
 
 Seed a ready-to-use login with both sample reports already uploaded and analyzed:
 
@@ -228,7 +249,16 @@ remove them before any public deployment.
 | `GET` | `/api/reports/{id}/results` | Extracted results |
 | `POST` | `/api/reports/{id}/analyze` | Re-run deterministic analysis |
 | `POST` | `/api/reports/{id}/explain` | Generate AI explanations |
+| `PATCH` | `/api/reports/{id}/results/{result_id}` | Correct an extracted value |
+| `POST` | `/api/reports/{id}/chat` | Ask a report-grounded question |
+| `GET` | `/api/reports/{id}/chat` | Stored conversation |
+| `DELETE` | `/api/reports/{id}/chat` | Clear stored conversation |
 | `DELETE` | `/api/reports/{id}` | Delete report and stored file |
+| `GET` | `/api/medicines` | Browse the medicine reference set |
+| `GET` | `/api/medicines/search?q=` | Rank branded/generic matches |
+| `POST` | `/api/medicines/scan` | Read a packaging photo (OCR) |
+| `GET` | `/api/medicines/{id}` | Uses, precautions, side effects, sources |
+| `POST` | `/api/medicines/{id}/verify` | Verify against openFDA + RxNorm |
 
 All `/api/reports*` endpoints require `Authorization: Bearer <token>` and enforce per-user ownership.
 

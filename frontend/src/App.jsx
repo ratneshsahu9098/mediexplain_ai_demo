@@ -5,6 +5,7 @@ import AppLayout from './layouts/AppLayout.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Landing from './pages/Landing.jsx'
 import Login from './pages/Login.jsx'
+import Medicines from './pages/Medicines.jsx'
 import NotFound from './pages/NotFound.jsx'
 import Register from './pages/Register.jsx'
 import Report from './pages/Report.jsx'
@@ -27,6 +28,7 @@ export default function App() {
       >
         <Route index element={<Dashboard />} />
         <Route path="upload" element={<Upload />} />
+        <Route path="medicines" element={<Medicines />} />
         <Route path="reports/:reportId" element={<Report />} />
       </Route>
 

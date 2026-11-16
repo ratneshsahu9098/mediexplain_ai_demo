@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
 from app.config import settings
-from app.database import init_db
+from app.database import SessionLocal, init_db
 from app.routes import api_router
 from services import ocr_engine
 from services.ai.llm_provider import get_provider
@@ -30,6 +30,8 @@ for _noisy in ("pdfminer", "pdfplumber", "httpcore", "httpx", "urllib3", "asynci
 async def lifespan(app: FastAPI):
     settings.ensure_directories()
     init_db()
+    if settings.medicine_autoload_seed:
+        _seed_medicines()
     provider = get_provider()
     logging.getLogger(__name__).info(
         "MediExplain AI started | AI provider=%s | OCR=%s",
@@ -37,6 +39,21 @@ async def lifespan(app: FastAPI):
         "available" if ocr_engine.is_available() else "unavailable",
     )
     yield
+
+
+def _seed_medicines() -> None:
+    """Load the curated medicine reference set on first start."""
+    from services.medicines.seed import ensure_seed_medicines
+
+    db = SessionLocal()
+    try:
+        written = ensure_seed_medicines(db)
+        if written:
+            logging.getLogger(__name__).info("Seeded %s medicines", written)
+    except Exception:  # noqa: BLE001 - never block startup on seed data
+        logging.getLogger(__name__).exception("Could not seed medicines")
+    finally:
+        db.close()
 
 
 app = FastAPI(

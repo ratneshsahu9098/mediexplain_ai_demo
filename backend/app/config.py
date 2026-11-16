@@ -26,7 +26,13 @@ class Settings(BaseSettings):
     secret_key: str = "dev-only-secret-change-me"
     access_token_expire_minutes: int = 1440
 
-    database_url: str = "sqlite:///./mediexplain.db"
+    # PostgreSQL is the project database. For a quick SQLite fallback use:
+    #   DATABASE_URL=sqlite:///./mediexplain.db
+    database_url: str = (
+        "postgresql+psycopg://mediexplain:mediexplain@localhost:5432/mediexplain"
+    )
+    # Apply Alembic migrations automatically on startup (non-SQLite only).
+    auto_migrate: bool = True
 
     upload_dir: str = "../data/uploads"
     processed_dir: str = "../data/processed"
@@ -48,6 +54,17 @@ class Settings(BaseSettings):
     cloud_llm_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
     cloud_llm_api_key: str = ""
     cloud_llm_model: str = "gemini-2.0-flash"
+
+    # Qdrant is reserved for the Phase 3 RAG knowledge base.
+    qdrant_url: str = "http://localhost:6333"
+    qdrant_api_key: str = ""
+
+    # --- Medicine intelligence engine (Phase 4) ---
+    medicine_autoload_seed: bool = True
+    medicine_lookup_timeout_seconds: int = 6
+    openfda_api_key: str = ""
+    openfda_base_url: str = "https://api.fda.gov/drug/label.json"
+    rxnorm_base_url: str = "https://rxnav.nlm.nih.gov/REST/drugs.json"
 
     frontend_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 

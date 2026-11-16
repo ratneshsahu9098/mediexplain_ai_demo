@@ -2,6 +2,7 @@ import {
   FileWarning,
   LayoutDashboard,
   LogOut,
+  Pill,
   UploadCloud,
 } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router-dom'
@@ -13,6 +14,7 @@ import { useAuth } from '../context/AuthContext.jsx'
 const NAV_ITEMS = [
   { to: '/app', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/app/upload', label: 'Upload report', icon: UploadCloud, end: false },
+  { to: '/app/medicines', label: 'Medicines', icon: Pill, end: false },
 ]
 
 function NavItems({ onNavigate }) {
@@ -84,29 +86,21 @@ export default function AppLayout() {
             </button>
           </div>
           <div className="flex gap-1 border-t border-slate-100 px-3 py-2">
-            <NavLink
-              to="/app"
-              end
-              className={({ isActive }) =>
-                `flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold ${
-                  isActive ? 'bg-medical-50 text-medical-800' : 'text-slate-600'
-                }`
-              }
-            >
-              <LayoutDashboard size={15} aria-hidden="true" />
-              Dashboard
-            </NavLink>
-            <NavLink
-              to="/app/upload"
-              className={({ isActive }) =>
-                `flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold ${
-                  isActive ? 'bg-medical-50 text-medical-800' : 'text-slate-600'
-                }`
-              }
-            >
-              <UploadCloud size={15} aria-hidden="true" />
-              Upload
-            </NavLink>
+            {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                className={({ isActive }) =>
+                  `flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold ${
+                    isActive ? 'bg-medical-50 text-medical-800' : 'text-slate-600'
+                  }`
+                }
+              >
+                <Icon size={15} aria-hidden="true" />
+                {label === 'Upload report' ? 'Upload' : label}
+              </NavLink>
+            ))}
           </div>
         </header>
 
