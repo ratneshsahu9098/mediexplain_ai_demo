@@ -197,6 +197,36 @@ This creates `demo@mediexplain.app` / `DemoPass123` with both synthetic sample
 reports attached. Re-running the script resets the demo password and skips
 duplicate uploads. Never use these credentials in a public deployment.
 
+## Adding professionally verified medicines (CSV)
+
+The bundled seed set is educational demo content. To add your own verified
+entries, start from the template:
+
+```powershell
+backend\.venv\Scripts\python.exe scripts\import_medicines.py --show-template
+```
+
+Copy `backend/data/medicines/catalogue_template.csv`, fill in one row per
+medicine, then validate and import:
+
+```powershell
+backend\.venv\Scripts\python.exe scripts\import_medicines.py --file my_catalogue.csv --dry-run
+backend\.venv\Scripts\python.exe scripts\import_medicines.py --file my_catalogue.csv
+```
+
+Columns: `slug,generic_name,brand_names,strengths,forms,uses,precautions,side_effects,prescription_notes,source_name,source_url,region,verified`.
+`brand_names`, `strengths` and `forms` are pipe-separated (`A|B|C`).
+
+The importer enforces the project's safety rules:
+
+- `source_name` is required on every row; `verified=true` additionally requires
+  `source_url`, so nothing can be marked label-verified without a citation.
+- A `dosage`/`dose` column is rejected outright.
+- Any row whose uses/precautions/side effects/prescription notes contain a dosing
+  instruction (e.g. "Take 100 mg twice daily") is rejected.
+- Importing the same `slug` again updates that medicine in place (no duplicates),
+  which also refreshes its aliases.
+
 ## Tests
 
 ```powershell
@@ -212,8 +242,9 @@ The suite covers:
 - Auth + upload → analyze → explain flow with an in-memory DB and a synthetic PDF (`tests/test_api_flow.py`)
 - Medicine matching, OCR scanning and label verification parsing (`tests/test_medicine_search.py`)
 - Medicine API auth, search, detail, browse, verify/cache and photo scan (`tests/test_medicines_api.py`)
+- CSV catalogue import: validation, source requirements, dosing refusal, upsert (`tests/test_medicine_import.py`)
 
-The full suite is **75 tests**. AI calls are mocked/disabled in tests, so no
+The full suite is **87 tests**. AI calls are mocked/disabled in tests, so no
 Ollama instance is required, and the OCR tests skip automatically when
 Tesseract is not installed.
 

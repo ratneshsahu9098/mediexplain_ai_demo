@@ -69,7 +69,8 @@ Report-grounded chatbot (RAG + citations in Phase 3)
 | 11 | Report comparison | ⏳ Planned |
 | 12 | Manual correction of extracted values | ✅ Implemented |
 | 13 | Medicine intelligence (search, photo scan, label verify) | ✅ Implemented |
-| 14 | Export & sharing (PDF) | ⏳ Planned |
+| 14 | CSV catalogue import (source required, no dosing) | ✅ Implemented |
+| 15 | Export & sharing (PDF) | ⏳ Planned |
 
 Legend: ✅ working code + tests · 🚧 under construction · ⏳ planned.
 

@@ -218,7 +218,7 @@ cd backend
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Expected: **75 passed**. Tests use an isolated temporary **SQLite** database, a mocked/disabled AI provider, and need neither Docker, PostgreSQL, Ollama nor Tesseract.
+Expected: **87 passed**. Tests use an isolated temporary **SQLite** database, a mocked/disabled AI provider, and need neither Docker, PostgreSQL, Ollama nor Tesseract.
 
 Build the frontend for a production check:
 
@@ -282,14 +282,16 @@ This rewrites `samples/sample_cbc_report.pdf` and `samples/sample_lipid_report.p
 backend/app/        API layer: routes, models, schemas, auth, config
 backend/services/   extraction → analysis → explanation → chat pipeline
 backend/services/medicines/  search, seeding, openFDA/RxNorm verification
+backend/services/medicines/importer.py  CSV catalogue import (validated)
 backend/data/medicines/seed.json  curated medicine reference set
+backend/data/medicines/catalogue_template.csv  header for verified imports
 backend/migrations/ Alembic schema migrations
 backend/tests/      pytest suite
 frontend/src/       React pages, components, API client
 docker-compose.yml  PostgreSQL 16 (+ Qdrant behind the "rag" profile)
 data/uploads/       private uploaded reports (git-ignored)
 samples/            synthetic reports for demos and tests
-scripts/            sample generator + demo seed
+scripts/            sample generator + demo seed + medicine catalogue import
 docs/               architecture, API, safety, roadmap
 ```
 

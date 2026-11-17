@@ -177,6 +177,9 @@ Design decisions:
   DailyMed source URL and a fetch timestamp.
 - No dosing column exists anywhere in the medicine schema, and the openFDA
   `dosage_and_administration` section is never imported.
+- Catalogue entries arrive from one of two paths: the bundled seed JSON (demo
+  data) or the CSV importer, which requires a source per row, requires a URL for
+  `verified=true`, and rejects any row that contains a dosing instruction.
 
 ## 5. Error handling
 

@@ -44,6 +44,9 @@ The service validates that no numeric value from the report is altered in the re
 - Curated seed entries are labelled **Curated summary** (`verified: false`) until
   an explicit openFDA verification succeeds; the UI never presents unverified text
   as label-confirmed.
+- The CSV catalogue importer refuses rows without a source, refuses
+  `verified=true` without a URL, rejects any `dosage`/`dose` column, and rejects
+  narrative fields that contain a dosing instruction.
 
 ## Privacy and security
 

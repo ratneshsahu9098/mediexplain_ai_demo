@@ -12,7 +12,7 @@
 - [x] Structured extraction of test / value / unit / range
 - [x] Rule-based LOW / HIGH / NORMAL / UNKNOWN classification
 - [x] Deterministic + LLM explanation service
-- [x] Backend test suite (75 tests passing)
+- [x] Backend test suite (87 tests passing)
 - [x] React frontend (landing, auth, dashboard, upload, report)
 - [x] AI explanation UI with language selection
 
@@ -45,6 +45,7 @@ all through the web UI.
 - [x] Uses, precautions, side effects, prescription-reading notes
 - [x] Source attribution + "Curated summary" vs "Verified label" state
 - [x] Optional openFDA + RxNorm verification with DB caching
+- [x] CSV catalogue importer for professionally verified entries
 - [x] Hard no-dosing constraint (no dosage field, label dosing never imported)
 
 ## 10-week schedule
@@ -93,6 +94,7 @@ all through the web UI.
 - [x] Seed dataset auto-load on startup
 - [x] Search / browse / scan / verify endpoints
 - [x] Medicine UI (search, photo scan, detail, verify)
+- [x] CSV catalogue importer (source required, dosing refused)
 - [ ] Expand the curated dataset beyond 22 medicines
 
 ### Advanced

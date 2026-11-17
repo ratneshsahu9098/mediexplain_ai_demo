@@ -211,9 +211,11 @@ Languages: `en`, `hi`, `hinglish`.
 
 All medicine endpoints require `Authorization: Bearer <token>`. Reference data
 comes from a curated local seed set (`backend/data/medicines/seed.json`, loaded
-automatically on first start) and can be verified against openFDA + RxNorm on
-demand. **No endpoint returns or accepts dosing instructions**; `prescription_notes`
-only explains how to *read* the prescription on the packet.
+automatically on first start), can be extended from a CSV of professionally
+verified entries (`scripts/import_medicines.py`), and can be verified against
+openFDA + RxNorm on demand. **No endpoint returns or accepts dosing
+instructions**; `prescription_notes` only explains how to *read* the
+prescription on the packet.
 
 ### `GET /api/medicines`
 
