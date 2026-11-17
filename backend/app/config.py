@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     ai_provider: str = "ollama"  # ollama | openrouter | cloud | none
     ai_timeout_seconds: int = 120
     ollama_base_url: str = "http://localhost:11434"
-    ollama_model: str = "qwen2.5:3b"
+    ollama_model: str = "qwen3:8b"
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     openrouter_api_key: str = ""
     openrouter_model: str = "openrouter/auto"
@@ -65,6 +65,10 @@ class Settings(BaseSettings):
     openfda_api_key: str = ""
     openfda_base_url: str = "https://api.fda.gov/drug/label.json"
     rxnorm_base_url: str = "https://rxnav.nlm.nih.gov/REST/drugs.json"
+
+    # Sending report or medicine text to a hosted model leaves the machine, so it
+    # stays off until the operator opts in. Local Ollama is always allowed.
+    allow_external_ai: bool = False
 
     frontend_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 

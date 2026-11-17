@@ -82,6 +82,30 @@ class MedicineScanResponse(BaseModel):
     disclaimer: str
 
 
+class MedicineSourceRef(BaseModel):
+    """A citation shown beside an AI explanation."""
+
+    name: str
+    url: str = ""
+    kind: str  # curated | label
+
+
+class MedicineExplanationOut(BaseModel):
+    medicine_id: int
+    generic_name: str
+    language: str
+    text: str
+    model: str
+    source: str
+    sources: list[MedicineSourceRef] = Field(default_factory=list)
+    disclaimer: str
+
+
+class MedicineExplainResponse(BaseModel):
+    medicine: MedicineSummary
+    explanation: MedicineExplanationOut
+
+
 MEDICINE_DISCLAIMER = (
     "Educational medicine information only. This is not a prescription, and it "
     "never recommends a dose. Brand names are matched from text and can be "

@@ -70,7 +70,8 @@ Report-grounded chatbot (RAG + citations in Phase 3)
 | 12 | Manual correction of extracted values | ✅ Implemented |
 | 13 | Medicine intelligence (search, photo scan, label verify) | ✅ Implemented |
 | 14 | CSV catalogue import (source required, no dosing) | ✅ Implemented |
-| 15 | Export & sharing (PDF) | ⏳ Planned |
+| 15 | Medicine AI explanation (catalogue-grounded, EN/HI/Hinglish) | ✅ Implemented |
+| 16 | Export & sharing (PDF) | ⏳ Planned |
 
 Legend: ✅ working code + tests · 🚧 under construction · ⏳ planned.
 
@@ -181,10 +182,12 @@ Explanations fall back to safe, deterministic templates when no model is availab
 
 ```powershell
 ollama serve
-ollama pull qwen2.5:3b
+ollama pull qwen3:8b
 ```
 
-Set `AI_PROVIDER=ollama` and `OLLAMA_MODEL=qwen2.5:3b` in `backend/.env`. If the model is unavailable, the API degrades gracefully to the template explanations.
+Set `AI_PROVIDER=ollama` and `OLLAMA_MODEL=qwen3:8b` in `backend/.env`. Reasoning models such as Qwen 3 emit a hidden "thinking" block; the client disables it and strips any leftover tags, so only the final answer is stored. If the model is unavailable, the API degrades gracefully to template explanations.
+
+Hosted providers are **off by default**. Set `ALLOW_EXTERNAL_AI=true` only after the app has explicit user consent for sending report and medicine text off the machine.
 
 To use a hosted model through **OpenRouter** instead:
 
@@ -260,8 +263,9 @@ remove them before any public deployment.
 | `POST` | `/api/medicines/scan` | Read a packaging photo (OCR) |
 | `GET` | `/api/medicines/{id}` | Uses, precautions, side effects, sources |
 | `POST` | `/api/medicines/{id}/verify` | Verify against openFDA + RxNorm |
+| `POST` | `/api/medicines/{id}/explain` | Catalogue-grounded AI explanation |
 
-All `/api/reports*` endpoints require `Authorization: Bearer <token>` and enforce per-user ownership.
+All `/api/reports*` and `/api/medicines*` endpoints require `Authorization: Bearer <token>` and enforce per-user ownership where applicable.
 
 ## Safety and privacy
 
@@ -270,6 +274,8 @@ All `/api/reports*` endpoints require `Authorization: Bearer <token>` and enforc
 - Uploads are validated by extension **and** file signature, size-limited, and stored outside any public web root.
 - The deterministic analysis layer, not the LLM, decides LOW/HIGH/NORMAL. The LLM only explains.
 - The LLM is instructed to never invent values, never diagnose, never prescribe, and to surface uncertainty.
+- Medicine explanations are grounded only in the stored catalogue row; there is no dosing field and the prompt forbids a dose, frequency or schedule.
+- Hosted LLM providers stay disabled (`ALLOW_EXTERNAL_AI=false`) until explicit consent exists for sending health text off the machine.
 - Original laboratory values, units and reference ranges are preserved verbatim.
 - A critical-value flag uses a configurable threshold table that **must be clinically validated** before any real deployment.
 
@@ -279,9 +285,11 @@ For an India deployment, review the DPDP framework and applicable medical-device
 
 **Phase 1 — MVP (complete):** upload PDF → extract CBC values → reference ranges → HIGH/LOW flags → simple explanations.
 
-**Phase 2 — Intelligent app (current):** OCR for scans, Qwen explanations (EN/HI/Hinglish), report chat, history.
+**Phase 2 — Intelligent app (complete):** OCR for scans, Qwen explanations (EN/HI/Hinglish), report chat, manual correction, history.
 
-**Phase 3 — Advanced:** RAG knowledge base with citations, multi-report comparison, charts, PDF export, provider switching.
+**Phase 3 — Medicine intelligence (complete):** curated + openFDA/RxNorm medicine catalogue, photo scan, catalogue-grounded explanations.
+
+**Phase 4 — RAG chatbot (next):** Qdrant knowledge base, semantic retrieval, source-grounded answers, multi-report comparison.
 
 See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the 10-week plan and task tracker.
 

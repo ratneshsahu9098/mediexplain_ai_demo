@@ -12,14 +12,14 @@
 - [x] Structured extraction of test / value / unit / range
 - [x] Rule-based LOW / HIGH / NORMAL / UNKNOWN classification
 - [x] Deterministic + LLM explanation service
-- [x] Backend test suite (87 tests passing)
+- [x] Backend test suite (109 tests passing)
 - [x] React frontend (landing, auth, dashboard, upload, report)
 - [x] AI explanation UI with language selection
 
 **Goal achieved:** upload a CBC PDF → extracted values → ranges → flags → explanation,
 all through the web UI.
 
-### Phase 2 — Intelligent application (current)
+### Phase 2 — Intelligent application (complete)
 
 - [x] Hindi / Hinglish explanation output
 - [x] Report-grounded chatbot endpoint + UI
@@ -27,7 +27,7 @@ all through the web UI.
 - [ ] Better scanned-report accuracy (deskew, crop, preprocessing)
 - [ ] Frontend charts and trends
 
-### Phase 3 — Advanced major project
+### Phase 3 — Advanced major project (planned)
 
 - [ ] Medical knowledge base (MedlinePlus / NIH / NHS / WHO)
 - [ ] Embeddings + Qdrant retrieval
@@ -47,6 +47,24 @@ all through the web UI.
 - [x] Optional openFDA + RxNorm verification with DB caching
 - [x] CSV catalogue importer for professionally verified entries
 - [x] Hard no-dosing constraint (no dosage field, label dosing never imported)
+
+### Phase 5 — AI explanation engine (complete)
+
+- [x] Local Ollama provider (`qwen3:8b`) with thinking disabled for reasoning models
+- [x] Hosted OpenAI-compatible provider behind the `ALLOW_EXTERNAL_AI` consent gate
+- [x] Report explanation in English, Hindi and Hinglish, persisted per result
+- [x] Catalogue-grounded medicine explanation with source references
+- [x] Report-grounded contextual chatbot with safety refusals
+- [x] Template fallback for every AI path when the model is unavailable
+- [x] Frontend language selector + "Explain with AI" for medicines
+- [x] No-dosing enforcement in prompts, templates and tests
+
+### Phase 6 — RAG-based healthcare chatbot (next)
+
+- [ ] Document chunking and sentence-transformer embeddings
+- [ ] Qdrant collection and semantic search
+- [ ] Retrieval-augmented answers with citations
+- [ ] Report and medicine knowledge retrieval
 
 ## 10-week schedule
 

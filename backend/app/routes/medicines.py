@@ -19,18 +19,22 @@ from app.schemas.medicine import (
     MEDICINE_DISCLAIMER,
     MedicineAliasOut,
     MedicineDetail,
+    MedicineExplainResponse,
+    MedicineExplanationOut,
     MedicineExternalOut,
     MedicineMatchOut,
     MedicineScanCandidate,
     MedicineScanResponse,
     MedicineSearchResponse,
+    MedicineSourceRef,
     MedicineSummary,
     MedicineVerificationOut,
 )
 from app.utils.files import validate_upload
 from services import ocr_engine
+from services.ai.llm_provider import get_provider
 from services.errors import ProcessingError
-from services.medicines import external, search
+from services.medicines import explain, external, search
 
 logger = logging.getLogger(__name__)
 
@@ -278,4 +282,57 @@ def verify_medicine(
     return _detail(
         medicine,
         MedicineVerificationOut(status=result.status, message=result.message),
+    )
+
+
+@router.post("/{medicine_id}/explain", response_model=MedicineExplainResponse)
+def explain_medicine(
+    medicine_id: int,
+    language: str = Query(default="en"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> MedicineExplainResponse:
+    """Explain the stored reference information with the configured LLM.
+
+    Grounded only in the catalogue row, so the model cannot add uses or effects
+    that were never verified. Falls back to a template when AI is unavailable.
+    """
+    language = language.lower()
+    if language not in explain.LANGUAGES:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Unsupported language. Use one of: {', '.join(explain.LANGUAGES)}.",
+        )
+
+    medicine = _load(db, medicine_id)
+    generated = explain.explain_medicine(medicine, language, get_provider())
+
+    sources = [
+        MedicineSourceRef(
+            name=medicine.source_name or "MediExplain curated summary",
+            url=medicine.source_url,
+            kind="curated",
+        )
+    ]
+    if medicine.external_url:
+        sources.append(
+            MedicineSourceRef(
+                name=medicine.external_source or "openFDA drug label",
+                url=medicine.external_url,
+                kind="label",
+            )
+        )
+
+    return MedicineExplainResponse(
+        medicine=MedicineSummary(**_summary(medicine)),
+        explanation=MedicineExplanationOut(
+            medicine_id=medicine.id,
+            generic_name=medicine.generic_name,
+            language=language,
+            text=generated.text,
+            model=generated.model,
+            source=generated.source,
+            sources=sources,
+            disclaimer=MEDICINE_DISCLAIMER,
+        ),
     )

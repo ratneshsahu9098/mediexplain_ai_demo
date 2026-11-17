@@ -573,7 +573,7 @@ export default function Report() {
               ) : (
                 <Sparkles size={16} aria-hidden="true" />
               )}
-              {explaining ? 'Generating…' : explainedResults.length ? 'Regenerate' : 'Explain results'}
+              {explaining ? 'Generating…' : explainedResults.length ? 'Regenerate with AI' : 'Explain with AI'}
             </button>
           </div>
         </div>

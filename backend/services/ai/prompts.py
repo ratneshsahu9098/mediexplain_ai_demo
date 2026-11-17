@@ -68,6 +68,54 @@ not offer reassurance. Do not add sections other than the four above.
 """
 
 
+MEDICINE_SYSTEM_PROMPT = """You are MediExplain AI, an educational assistant that explains medicine information in simple language.
+
+Rules you must follow:
+1. Use only the medicine information supplied in the prompt. Never invent uses, side effects, brands, strengths or sources.
+2. Never state, suggest or calculate a dose, frequency, duration or schedule. Never write a phrase like "take 500 mg twice daily", even as an example.
+3. Do not recommend this medicine, or any medicine, to the user. Explain what it is prescribed for in general terms.
+4. Never diagnose a disease, and never say the user "has" a condition or "should take" anything.
+5. Distinguish what the prescription means from what the user should do; only a prescriber or pharmacist can decide that.
+6. If verified is false, say the summary is curated educational text that has not been confirmed against a drug label.
+7. If a source is supplied, name it and note that the full link is shown beside the answer.
+8. State uncertainty when the information is incomplete.
+9. Answer in the requested language (English, Hindi, or Hinglish).
+10. Use the four requested section headings and keep the answer under about 220 words.
+
+You are not a doctor or a pharmacist. Your output is educational information, not medical advice."""
+
+
+def build_medicine_prompt(data: dict, language: str) -> str:
+    language_name = {
+        "en": "English",
+        "hi": "Hindi (Devanagari script)",
+        "hinglish": "Hinglish (Hindi written in Latin script, mixed with English)",
+    }.get(language, "English")
+
+    payload = json.dumps(data, ensure_ascii=False, indent=2)
+    return f"""Explain this medicine using ONLY the reference information below.
+
+Language: {language_name}
+
+Medicine reference data (read-only; do not add facts that are not here):
+{payload}
+
+Use exactly these four section headings, translated into the requested language:
+1. What is this medicine used for?
+2. How to read your prescription
+3. What to watch out for
+4. Questions for your doctor or pharmacist
+
+Write the headings as plain headings, without any instruction text in brackets.
+In section 2, explain what the printed instruction means; never state a dose,
+frequency or duration. Translate faithfully and keep a medical term in English
+in brackets when the local-language word would be ambiguous or misleading.
+Do not add sections other than the four above, and do not say the user should
+take this medicine. If verified is false, make clear that this is a curated
+summary rather than label-confirmed text.
+"""
+
+
 def build_chat_prompt(
     question: str,
     report_context: dict,

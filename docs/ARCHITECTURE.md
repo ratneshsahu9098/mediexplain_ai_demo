@@ -56,7 +56,7 @@ ExplanationService / ChatService
        └── CloudProvider        → OpenAI-compatible /chat/completions
 ```
 
-Selection is configuration-only (`AI_PROVIDER`). If the configured provider fails, the service returns deterministic template explanations and marks the response `source: "template"` — the app never fabricates a value.
+Selection is configuration-only (`AI_PROVIDER`). Local Ollama is always allowed; hosted providers are ignored unless `ALLOW_EXTERNAL_AI=true`, so report or medicine text does not leave the machine without explicit consent. Reasoning models (Qwen 3 and similar) run with thinking disabled and any leaked think block is stripped. If the configured provider fails, the service returns deterministic template explanations and marks the response `source: "template"` — the app never fabricates a value.
 
 ## 4. Database schema (MVP)
 
@@ -180,6 +180,11 @@ Design decisions:
 - Catalogue entries arrive from one of two paths: the bundled seed JSON (demo
   data) or the CSV importer, which requires a source per row, requires a URL for
   `verified=true`, and rejects any row that contains a dosing instruction.
+- Medicine AI explanations are generated on demand and are not persisted: the
+  response carries the model label, source references and disclaimer, and the
+  stored catalogue row remains the source of truth.
+- Report chat is report-scoped. Medicine-grounded chat is planned with its own
+  table in Phase 6 rather than mixing medicine history into report transcripts.
 
 ## 5. Error handling
 
@@ -188,6 +193,7 @@ Design decisions:
 | Corrupt/unreadable PDF | Report `status=failed`, message stored, HTTP 422 |
 | Tesseract not installed | Text extraction still works; scanned uploads fail with a clear message |
 | Ollama offline | Template explanations/chat, `source=template`, HTTP 200 |
+| Hosted provider configured without consent | Treated as offline: templates, `source=template` |
 | Duplicate file (same user) | HTTP 409 with existing report id |
 | Unauthorized report access | HTTP 404 (does not leak existence) |
 | openFDA/RxNorm unreachable | Curated summary returned, `verification.status=unavailable`, HTTP 200 |

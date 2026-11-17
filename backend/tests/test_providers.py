@@ -64,12 +64,32 @@ def test_openrouter_provider_selected_from_settings(monkeypatch):
     monkeypatch.setattr(settings, "ai_provider", "openrouter")
     monkeypatch.setattr(settings, "openrouter_api_key", "sk-or-test")
     monkeypatch.setattr(settings, "openrouter_model", "meta-llama/llama-3.1-8b-instruct")
+    monkeypatch.setattr(settings, "allow_external_ai", True)
 
     provider = get_provider()
 
     assert isinstance(provider, OpenRouterProvider)
     assert provider.name == "openrouter"
     assert provider.label() == "openrouter:meta-llama/llama-3.1-8b-instruct"
+
+
+def test_hosted_provider_is_blocked_without_consent(monkeypatch):
+    monkeypatch.setattr(settings, "ai_provider", "openrouter")
+    monkeypatch.setattr(settings, "openrouter_api_key", "sk-or-test")
+    monkeypatch.setattr(settings, "allow_external_ai", False)
+
+    assert get_provider() is None
+
+    monkeypatch.setattr(settings, "ai_provider", "cloud")
+    monkeypatch.setattr(settings, "cloud_llm_api_key", "test-key")
+    assert get_provider() is None
+
+
+def test_local_ollama_never_needs_external_consent(monkeypatch):
+    monkeypatch.setattr(settings, "ai_provider", "ollama")
+    monkeypatch.setattr(settings, "allow_external_ai", False)
+    provider = get_provider()
+    assert provider is not None and provider.name == "ollama"
 
 
 def test_generate_posts_openai_compatible_request(install_fake_client):

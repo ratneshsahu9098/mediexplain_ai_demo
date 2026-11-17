@@ -13,7 +13,7 @@ Authorization: Bearer <access_token>
 ### `GET /api/health`
 
 ```json
-{ "status": "ok", "app": "MediExplain AI", "version": "0.1.0", "ai_provider": "ollama:qwen2.5:3b", "ocr_available": true }
+{ "status": "ok", "app": "MediExplain AI", "version": "0.1.0", "ai_provider": "ollama:qwen3:8b", "ocr_available": true }
 ```
 
 ## Auth
@@ -190,7 +190,7 @@ Languages: `en`, `hi`, `hinglish`.
 ```
 
 - `provider` is `template` when the offline fallback answered, otherwise the
-  configured provider label (for example `ollama:qwen2.5:3b`).
+  configured provider label (for example `ollama:qwen3:8b`).
 - `cited_result_ids` lists the extracted results used to ground the reply.
 
 ### `GET /api/reports/{id}/chat`
@@ -331,6 +331,44 @@ database, and returns the detail payload with:
 `status: "cached"`; pass `force=true` to re-fetch. When the network is
 unavailable the endpoint still returns `200` with `status: "unavailable"` and
 the curated summary intact.
+
+| `POST` | `/api/medicines/{id}/explain` | Catalogue-grounded AI explanation (`?language=en`) |
+
+### `POST /api/medicines/{id}/explain?language=en`
+
+Languages: `en`, `hi`, `hinglish`.
+
+The model receives only the stored catalogue row (uses, precautions, side
+effects, prescription-reading notes, source and verification state). There is
+no dosing field, and the prompt forbids a dose, frequency or schedule. When no
+provider is reachable the response falls back to a deterministic template.
+
+```json
+{
+  "medicine": { "id": 4, "slug": "metformin", "generic_name": "Metformin" },
+  "explanation": {
+    "medicine_id": 4,
+    "generic_name": "Metformin",
+    "language": "en",
+    "text": "**What is this medicine used for?**\n...",
+    "model": "qwen3:8b",
+    "source": "ollama",
+    "sources": [
+      {
+        "name": "MediExplain curated summary",
+        "url": "",
+        "kind": "curated"
+      }
+    ],
+    "disclaimer": "Educational information, not a prescription..."
+  }
+}
+```
+
+`source` is `template` when the offline fallback answered, otherwise the
+provider name. `model` is the concrete model label or `template`. Each source
+has `kind: "curated" | "label"`; label sources appear only after
+`POST /api/medicines/{id}/verify` has cached an openFDA record.
 
 ## Error format
 

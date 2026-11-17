@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import logging
 from abc import ABC, abstractmethod
 
 from app.config import settings
+
+logger = logging.getLogger(__name__)
 
 
 class LLMError(Exception):
@@ -28,6 +31,15 @@ def get_provider() -> LLMProvider | None:
     provider = (settings.ai_provider or "none").strip().lower()
     if provider in {"", "none", "off", "disabled"}:
         return None
+    if provider in {"openrouter", "open-router", "open_router", "cloud"}:
+        if not settings.allow_external_ai:
+            logger.warning(
+                "AI_PROVIDER=%s is hosted, but ALLOW_EXTERNAL_AI is false. "
+                "Report and medicine text would leave this machine, so the app "
+                "stays on template answers. Set ALLOW_EXTERNAL_AI=true to opt in.",
+                provider,
+            )
+            return None
     if provider == "ollama":
         from services.ai.ollama_provider import OllamaProvider
 

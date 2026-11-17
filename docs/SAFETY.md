@@ -47,6 +47,11 @@ The service validates that no numeric value from the report is altered in the re
 - The CSV catalogue importer refuses rows without a source, refuses
   `verified=true` without a URL, rejects any `dosage`/`dose` column, and rejects
   narrative fields that contain a dosing instruction.
+- AI medicine explanations are grounded only in the stored row; the prompt bans
+  doses, frequencies and schedules, and tests assert the generated text contains
+  no `take N mg` phrase.
+- Report and medicine explanations cite their source and mark a curated summary
+  as not label-confirmed.
 
 ## Privacy and security
 
@@ -60,6 +65,8 @@ The service validates that no numeric value from the report is altered in the re
 - Uploads stored outside any static web root.
 - Duplicate detection per user via SHA-256 hash.
 - No report contents written to application logs.
+- Hosted AI is off by default (`ALLOW_EXTERNAL_AI=false`); only local Ollama may
+  receive extracted text until an explicit consent flow exists.
 - Configurable secrets via environment variables; `.env` is git-ignored.
 
 ### Required before any real deployment

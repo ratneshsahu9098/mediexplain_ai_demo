@@ -132,6 +132,7 @@ If the backend runs elsewhere, change that URL and restart `npm run dev`. The ba
 4. Open the report to see extracted values, reference ranges, LOW/HIGH flags, and stored explanations.
 5. Choose **English / हिन्दी / Hinglish** and generate explanations.
 6. Ask the report chatbot questions such as *"Which results are out of range?"*
+7. Open **Medicines**, search a medicine (for example `metformin`), and click **Explain with AI**.
 
 ### Demo account (optional)
 
@@ -157,14 +158,16 @@ Edit `backend/.env`, then restart the backend.
 
 ```powershell
 ollama serve
-ollama pull qwen2.5:3b
+ollama pull qwen3:8b
 ```
 
 ```dotenv
 AI_PROVIDER=ollama
 OLLAMA_BASE_URL=http://localhost:11434
-OLLAMA_MODEL=qwen2.5:3b
+OLLAMA_MODEL=qwen3:8b
 ```
+
+Qwen 3 is a reasoning model. The client turns its hidden thinking off automatically, so answers arrive faster and only the final text is shown.
 
 ### Option B — OpenRouter
 
@@ -174,7 +177,10 @@ Create a key at <https://openrouter.ai/keys>.
 AI_PROVIDER=openrouter
 OPENROUTER_API_KEY=sk-or-v1-...
 OPENROUTER_MODEL=openrouter/auto
+ALLOW_EXTERNAL_AI=true
 ```
+
+`ALLOW_EXTERNAL_AI` is deliberately `false` by default: with it off, a hosted provider is ignored and the app uses templates, because report and medicine text would otherwise leave your machine.
 
 ### Option C — Template-only (no AI)
 
@@ -218,7 +224,7 @@ cd backend
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Expected: **87 passed**. Tests use an isolated temporary **SQLite** database, a mocked/disabled AI provider, and need neither Docker, PostgreSQL, Ollama nor Tesseract.
+Expected: **109 passed**. Tests use an isolated temporary **SQLite** database, a mocked/disabled AI provider, and need neither Docker, PostgreSQL, Ollama nor Tesseract.
 
 Build the frontend for a production check:
 

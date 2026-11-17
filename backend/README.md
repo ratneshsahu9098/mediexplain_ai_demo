@@ -65,7 +65,8 @@ All settings come from environment variables / `.env` (see `../.env.example`).
 | `TESSERACT_CMD` | auto | Path to `tesseract.exe` |
 | `AI_PROVIDER` | `ollama` | `ollama`, `openrouter`, `cloud` or `none` |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | Ollama endpoint |
-| `OLLAMA_MODEL` | `qwen2.5:3b` | Local model |
+| `OLLAMA_MODEL` | `qwen3:8b` | Local model (thinking is disabled for reasoning models) |
+| `ALLOW_EXTERNAL_AI` | `false` | Consent gate: hosted providers stay off until this is `true` |
 | `OPENROUTER_API_KEY` | empty | OpenRouter key; required when `AI_PROVIDER=openrouter` |
 | `OPENROUTER_MODEL` | `openrouter/auto` | Any OpenRouter model slug |
 | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | OpenRouter-compatible base URL |
@@ -133,6 +134,9 @@ Unit conversion is applied only when the value unit and reference-range unit dif
 | `GET` | `/api/reports/{id}/results` | Own results |
 | `POST` | `/api/reports/{id}/analyze` | Re-run analysis |
 | `POST` | `/api/reports/{id}/explain` | Generate explanations (`?language=en`) |
+| `GET` | `/api/reports/{id}/chat` | Report-grounded chat history |
+| `POST` | `/api/reports/{id}/chat` | Ask a question about this report |
+| `DELETE` | `/api/reports/{id}/chat` | Clear the conversation |
 | `PATCH` | `/api/reports/{id}/results/{result_id}` | Correct an extracted value |
 | `DELETE` | `/api/reports/{id}` | Delete report + file |
 | `GET` | `/api/medicines` | Browse medicine reference set |
@@ -140,6 +144,7 @@ Unit conversion is applied only when the value unit and reference-range unit dif
 | `POST` | `/api/medicines/scan` | `multipart/form-data` photo of packaging |
 | `GET` | `/api/medicines/{id}` | Uses, precautions, side effects, sources |
 | `POST` | `/api/medicines/{id}/verify` | Verify against openFDA + RxNorm |
+| `POST` | `/api/medicines/{id}/explain` | Catalogue-grounded explanation (`?language=en`) |
 
 ### Example: register, upload and explain
 
@@ -243,8 +248,11 @@ The suite covers:
 - Medicine matching, OCR scanning and label verification parsing (`tests/test_medicine_search.py`)
 - Medicine API auth, search, detail, browse, verify/cache and photo scan (`tests/test_medicines_api.py`)
 - CSV catalogue import: validation, source requirements, dosing refusal, upsert (`tests/test_medicine_import.py`)
+- Medicine explanations: template fallback, catalogue grounding, languages, no dosing (`tests/test_medicine_explain.py`)
+- Ollama client: `think=false` for reasoning models, think-block stripping, failure handling (`tests/test_ollama_provider.py`)
+- Hosted-provider consent gate (`tests/test_providers.py`)
 
-The full suite is **87 tests**. AI calls are mocked/disabled in tests, so no
+The full suite is **109 tests**. AI calls are mocked/disabled in tests, so no
 Ollama instance is required, and the OCR tests skip automatically when
 Tesseract is not installed.
 

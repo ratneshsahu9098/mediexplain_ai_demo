@@ -6,17 +6,26 @@ import {
   CheckCircle2,
   ExternalLink,
   Info,
+  Languages,
   Loader2,
   Pill,
   Search,
   ShieldCheck,
+  Sparkles,
   Stethoscope,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import Disclaimer from '../components/Disclaimer.jsx'
+import ExplanationText from '../components/ExplanationText.jsx'
 import Spinner from '../components/Spinner.jsx'
 import { api } from '../services/api.js'
+
+const LANGUAGES = [
+  { value: 'en', label: 'English' },
+  { value: 'hi', label: 'हिन्दी (Hindi)' },
+  { value: 'hinglish', label: 'Hinglish' },
+]
 
 function confidenceLabel(value) {
   return `${Math.round((value || 0) * 100)}% match`
@@ -76,6 +85,11 @@ export default function Medicines() {
   const [verifying, setVerifying] = useState(false)
   const [verifyMessage, setVerifyMessage] = useState(null)
 
+  const [explainLanguage, setExplainLanguage] = useState('en')
+  const [explanation, setExplanation] = useState(null)
+  const [explaining, setExplaining] = useState(false)
+  const [explainError, setExplainError] = useState('')
+
   const [scanning, setScanning] = useState(false)
   const [scanResult, setScanResult] = useState(null)
   const [scanError, setScanError] = useState('')
@@ -103,6 +117,8 @@ export default function Medicines() {
     setDetailLoading(true)
     setDetailError('')
     setVerifyMessage(null)
+    setExplanation(null)
+    setExplainError('')
     try {
       const data = await api.getMedicine(id)
       setSelected(data)
@@ -164,6 +180,20 @@ export default function Medicines() {
     }
   }
 
+  async function explainSelected() {
+    if (!selected) return
+    setExplaining(true)
+    setExplainError('')
+    try {
+      const data = await api.explainMedicine(selected.id, explainLanguage)
+      setExplanation(data.explanation)
+    } catch (error) {
+      setExplainError(error.message || 'Could not generate an explanation.')
+    } finally {
+      setExplaining(false)
+    }
+  }
+
   async function handlePhoto(event) {
     const file = event.target.files?.[0]
     if (!file) return
@@ -193,7 +223,7 @@ export default function Medicines() {
     <div className="space-y-6">
       <div>
         <p className="text-xs font-semibold uppercase tracking-wider text-medical-700">
-          Phase 4
+          Phase 5 · Medicine AI
         </p>
         <h1 className="mt-1 flex items-center gap-2 text-2xl font-bold tracking-tight text-slate-900">
           <Pill size={24} className="text-medical-600" aria-hidden="true" />
@@ -412,6 +442,115 @@ export default function Medicines() {
                 <InfoBlock icon={Stethoscope} title="Reading your prescription">
                   {selected.prescription_notes}
                 </InfoBlock>
+              </div>
+
+              <div className="rounded-2xl border border-medical-200 bg-medical-50/40 p-4">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                  <div>
+                    <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                      <Sparkles size={15} className="text-medical-600" aria-hidden="true" />
+                      AI explanation
+                    </p>
+                    <p className="mt-0.5 max-w-sm text-xs text-slate-600">
+                      Generated only from the stored reference above. It explains your
+                      prescription; it never gives a dose or schedule.
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:items-center">
+                    <label htmlFor="medicine-explain-language" className="sr-only">
+                      Explanation language
+                    </label>
+                    <div className="relative">
+                      <Languages
+                        size={14}
+                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                        aria-hidden="true"
+                      />
+                      <select
+                        id="medicine-explain-language"
+                        value={explainLanguage}
+                        onChange={(event) => setExplainLanguage(event.target.value)}
+                        className="input py-2 pl-9 pr-8"
+                      >
+                        {LANGUAGES.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={explainSelected}
+                      disabled={explaining}
+                      className="btn-primary"
+                    >
+                      {explaining ? (
+                        <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Sparkles size={15} aria-hidden="true" />
+                      )}
+                      {explaining ? 'Explaining…' : 'Explain with AI'}
+                    </button>
+                  </div>
+                </div>
+
+                {explainError ? (
+                  <p className="mt-3 flex items-start gap-1.5 text-sm text-rose-700">
+                    <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+                    {explainError}
+                  </p>
+                ) : null}
+
+                {explanation ? (
+                  <div className="mt-3 rounded-xl border border-slate-200 bg-white p-4">
+                    <ExplanationText text={explanation.text} />
+                    <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
+                      <span className="font-medium text-slate-600">
+                        {explanation.source === 'template'
+                          ? 'Template answer (AI offline)'
+                          : `Generated by ${explanation.model}`}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>Language: {explanation.language.toUpperCase()}</span>
+                      {explanation.source !== 'template' ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>Provider: {explanation.source}</span>
+                        </>
+                      ) : null}
+                    </div>
+                    {(explanation.sources || []).length > 0 ? (
+                      <ul className="mt-2 space-y-1">
+                        {explanation.sources.map((source) => (
+                          <li
+                            key={`${source.kind}-${source.name}`}
+                            className="text-[11px] text-slate-500"
+                          >
+                            Source:{' '}
+                            {source.url ? (
+                              <a
+                                href={source.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 font-medium text-medical-700 hover:underline"
+                              >
+                                {source.name}
+                                <ExternalLink size={10} aria-hidden="true" />
+                              </a>
+                            ) : (
+                              <span className="font-medium text-slate-600">{source.name}</span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-slate-400">
+                      <Info size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
+                      {explanation.disclaimer}
+                    </p>
+                  </div>
+                ) : null}
               </div>
 
               <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">

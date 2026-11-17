@@ -1,7 +1,8 @@
 # MediExplain AI — Frontend
 
-React + Vite client for MediExplain AI. Implements the Phase 1 user journey:
-landing → register/login → dashboard → upload → report analysis → AI explanations.
+React + Vite client for MediExplain AI. Implements the full journey: landing →
+register/login → dashboard → upload → report analysis → AI explanations and
+report chat → medicine search, photo scan and catalogue-grounded explanations.
 
 ## Setup
 
@@ -27,7 +28,8 @@ The backend must be running and its `FRONTEND_ORIGINS` must include the frontend
 | `/register` | Register | Creates account then signs in |
 | `/app` | Dashboard | Totals, latest analysis, recent reports, empty state |
 | `/app/upload` | Upload | Drag & drop, validation, image preview, progress |
-| `/app/reports/:id` | Report analysis | Results table, flags, critical alert, explanations |
+| `/app/reports/:id` | Report analysis | Results table, flags, critical alert, explanations, chat |
+| `/app/medicines` | Medicine intelligence | Search, photo scan, sources, AI explanation |
 | `*` | Not found | — |
 
 ## Structure
@@ -58,11 +60,12 @@ frontend/
 - Critical-value results show an urgent banner and never an AI reassurance.
 - AI explanations are labelled with their source (`Offline template` or `AI · provider`).
 - The original extracted value, unit and report range stay visible above the explanation.
+- Medicine explanations show their source references and never a dose or schedule.
 - The report can be deleted from the UI, including its stored file.
 
-## Next frontend work (Phase 2/3)
+## Next frontend work (Phase 6)
 
-- Report-grounded chat screen with citations.
+- Medicine-grounded chat with its own history.
 - Multi-report comparison and trend charts (Recharts).
 - PDF export and sharing.
 - Hindi UI copy (explanations already support Hindi/Hinglish).

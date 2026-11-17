@@ -109,6 +109,12 @@ export const api = {
 
   verifyMedicine: (medicineId) =>
     request(`/api/medicines/${medicineId}/verify`, { method: 'POST' }),
+
+  explainMedicine: (medicineId, language) =>
+    request(
+      `/api/medicines/${medicineId}/explain?language=${encodeURIComponent(language)}`,
+      { method: 'POST' },
+    ),
 }
 
 export function uploadReport(file, onProgress) {
