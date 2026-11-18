@@ -67,8 +67,12 @@ frontend/
   labels "Evidence only · AI offline" when the deterministic fallback answered.
 - The report can be deleted from the UI, including its stored file.
 
-## Next frontend work (Phase 7)
+## Next frontend work (Phase 7B+)
 
+- Quick Medicine Delivery store: medicine search, product detail, cart and address selection.
+- Checkout with prescription upload and order tracking timeline.
+- Pharmacy dashboard (incoming orders, stock, prescription review).
+- Rider dashboard (pickup/delivery status) and admin delivery view.
 - Cross-report comparison and laboratory trend charts.
 - Medicine history and a health summary dashboard.
 - PDF export and sharing.

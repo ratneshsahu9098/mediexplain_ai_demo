@@ -2,7 +2,7 @@
 
 Base URL: `http://localhost:8000`
 
-All report endpoints require:
+Report, medicine, RAG and delivery endpoints require:
 
 ```http
 Authorization: Bearer <access_token>
@@ -27,7 +27,7 @@ Authorization: Bearer <access_token>
 `201 Created`
 
 ```json
-{ "id": 1, "name": "Demo User", "email": "demo@example.com", "created_at": "2026-11-02T10:00:00Z" }
+{ "id": 1, "name": "Demo User", "email": "demo@example.com", "role": "customer", "phone": "", "created_at": "2026-11-02T10:00:00Z" }
 ```
 
 ### `POST /api/auth/login`
@@ -40,7 +40,14 @@ Authorization: Bearer <access_token>
 {
   "access_token": "eyJ...",
   "token_type": "bearer",
-  "user": { "id": 1, "name": "Demo User", "email": "demo@example.com" }
+  "user": {
+    "id": 1,
+    "name": "Demo User",
+    "email": "demo@example.com",
+    "role": "customer",
+    "phone": "",
+    "created_at": "2026-11-02T10:00:00Z"
+  }
 }
 ```
 
@@ -502,6 +509,74 @@ medicine is used for remains allowed.
 - Report text is embedded and stored locally; only the configured LLM provider
   sees the retrieved passages, and hosted providers stay behind
   `ALLOW_EXTERNAL_AI`.
+
+## Quick Medicine Delivery (Phase 7A)
+
+All delivery endpoints require `Authorization: Bearer <token>`. Every pharmacy,
+stock level, price and delivery estimate in this prototype is **simulated
+demonstration data**, and the API says so explicitly.
+
+### `GET /api/v1/delivery/pharmacies`
+
+Lists participating pharmacies. Inactive rows are hidden by default; pass
+`?active_only=false` to include them.
+
+```json
+{
+  "pharmacies": [
+    {
+      "id": 1,
+      "code": "sim-mp-nagar",
+      "name": "Simulated Pharmacy - MP Nagar",
+      "phone": "+91-90000-01001",
+      "address": "Demo Plot 1, Simulated Zone, MP Nagar",
+      "landmark": "Opposite the demo bus stop",
+      "city": "Bhopal",
+      "pincode": "462033",
+      "latitude": 23.2335,
+      "longitude": 77.4345,
+      "is_active": true,
+      "is_simulated": true,
+      "avg_prep_minutes": 12,
+      "service_radius_km": 5.0,
+      "opening_hours": "08:00-23:00"
+    }
+  ],
+  "count": 3,
+  "simulated": true,
+  "simulated_data_disclaimer": "All pharmacies, stock levels, prices and delivery estimates shown here are simulated demonstration data...",
+  "delivery_target_minutes": 60
+}
+```
+
+### `GET /api/v1/delivery/pharmacies/{id}`
+
+Returns one pharmacy. `404` when the id does not exist.
+
+### `GET /api/v1/pharmacy/profile`
+
+Requires a `pharmacy`-role account linked to a pharmacy. Returns the staff user
+and their pharmacy. A customer, rider or admin account receives `403`.
+
+```json
+{
+  "user": {
+    "id": 8,
+    "name": "Simulated Pharmacist - MP Nagar",
+    "email": "pharmacy.mp.nagar@demo.mediexplain.app",
+    "role": "pharmacy",
+    "phone": "+91-90000-02001",
+    "pharmacy_id": 1
+  },
+  "pharmacy": { "id": 1, "code": "sim-mp-nagar", "...": "..." },
+  "simulated": true,
+  "simulated_data_disclaimer": "All pharmacies, stock levels, prices and delivery estimates shown here are simulated demonstration data..."
+}
+```
+
+See [`DELIVERY.md`](DELIVERY.md) for the schema, roles, demo accounts, simulated
+seed set and order state machine. Medicine search, availability, checkout,
+pharmacy review and rider tracking endpoints arrive in phases 7B–7E.
 
 ## Error format
 

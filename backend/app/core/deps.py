@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -35,3 +37,27 @@ def get_current_user(
     if user is None:
         raise unauthorized
     return user
+
+
+def require_roles(*roles: str) -> Callable[[User], User]:
+    """Build a dependency that allows only the listed account roles.
+
+    A customer must never reach pharmacy, rider or admin actions. The check is
+    repeated inside each protected route's service logic where ownership also
+    matters; the role gate is the first line of defence.
+    """
+    allowed = frozenset(roles)
+
+    def dependency(current_user: User = Depends(get_current_user)) -> User:
+        if current_user.role not in allowed:
+            expected = ", ".join(sorted(allowed))
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=(
+                    f"This action requires one of these roles: {expected}. "
+                    "Your account does not have permission."
+                ),
+            )
+        return current_user
+
+    return dependency

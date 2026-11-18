@@ -133,6 +133,7 @@ If the backend runs elsewhere, change that URL and restart `npm run dev`. The ba
 5. Choose **English / हिन्दी / Hinglish** and generate explanations.
 6. Ask the report chatbot questions such as *"Which results are out of range?"*
 7. Open **Medicines**, search a medicine (for example `metformin`), and click **Explain with AI**.
+8. Open the API docs and call `GET /api/v1/delivery/pharmacies` with a bearer token to see the simulated delivery foundation (there is no delivery UI until Phase 7B).
 
 ### Demo account (optional)
 
@@ -147,6 +148,22 @@ backend\.venv\Scripts\python.exe scripts\seed_demo.py
 | `demo@mediexplain.app` | `DemoPass123` |
 
 The script is safe to re-run: it resets the demo password and skips reports that are already uploaded. These credentials are **development-only**.
+
+### Demo delivery accounts (optional)
+
+The API seeds clearly labelled **simulated** Bhopal pharmacies and delivery roles on startup (`DELIVERY_AUTOLOAD_SEED=true`). To load or refresh them manually:
+
+```powershell
+backend\.venv\Scripts\python.exe scripts\seed_delivery.py --replace
+```
+
+| Role | Email | Password |
+|---|---|---|
+| pharmacy | `pharmacy.mp.nagar@demo.mediexplain.app` | `DemoPharmacy123` |
+| rider | `rider.demo@demo.mediexplain.app` | `DemoRider123` |
+| admin | `admin.demo@demo.mediexplain.app` | `DemoAdmin123` |
+
+These are **local demonstration accounts only**; set `DELIVERY_SEED_DEMO_ACCOUNTS=false` outside a demo. Every seeded pharmacy, stock level, price and ETA is fabricated data, not a real business. See [`docs/DELIVERY.md`](docs/DELIVERY.md) for all accounts and the 7A API.
 
 ---
 

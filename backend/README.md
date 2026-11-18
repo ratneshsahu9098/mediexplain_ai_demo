@@ -67,6 +67,7 @@ All settings come from environment variables / `.env` (see `../.env.example`).
 | `DATABASE_URL` | `postgresql+psycopg://mediexplain:mediexplain@localhost:5432/mediexplain` | SQLAlchemy URL (SQLite fallback supported) |
 | `AUTO_MIGRATE` | `true` | Run `alembic upgrade head` on startup |
 | `UPLOAD_DIR` | `../data/uploads` | Private upload storage |
+| `PRESCRIPTION_DIR` | `../data/prescriptions` | Private prescription storage (never public) |
 | `MAX_UPLOAD_MB` | `15` | Max upload size |
 | `MAX_PDF_PAGES` | `25` | Max pages processed |
 | `TESSERACT_CMD` | auto | Path to `tesseract.exe` |
@@ -85,6 +86,12 @@ All settings come from environment variables / `.env` (see `../.env.example`).
 | `OPENFDA_API_KEY` | empty | Optional; raises the openFDA rate limit |
 | `OPENFDA_BASE_URL` | `https://api.fda.gov/drug/label.json` | Drug label endpoint |
 | `RXNORM_BASE_URL` | `https://rxnav.nlm.nih.gov/REST/drugs.json` | RxNorm name lookup |
+| `DELIVERY_AUTOLOAD_SEED` | `true` | Load simulated Bhopal pharmacies on startup |
+| `DELIVERY_SEED_DEMO_ACCOUNTS` | `true` | Create published demo pharmacy/rider/admin accounts |
+| `DELIVERY_TARGET_MINUTES` | `60` | Service goal shown in the UI (not a guarantee) |
+| `DELIVERY_MAX_RADIUS_KM` | `5.0` | Prototype pharmacy matching radius |
+| `DELIVERY_DEFAULT_PREP_MINUTES` | `15` | Fallback preparation estimate |
+| `DELIVERY_DEFAULT_DELIVERY_FEE` | `25.0` | Demo delivery fee |
 | `QDRANT_URL` | `http://localhost:6333` | Qdrant REST endpoint |
 | `QDRANT_API_KEY` | empty | Qdrant API key (not needed locally) |
 | `RAG_ENABLED` | `true` | Enable RAG endpoints and retrieval |
@@ -167,6 +174,9 @@ Unit conversion is applied only when the value unit and reference-range unit dif
 | `POST` | `/api/v1/rag/index-report/{id}` | Index one owned report into Qdrant |
 | `POST` | `/api/v1/rag/index-medicine/{id}` | Index one medicine reference |
 | `POST` | `/api/v1/rag/chat` | RAG answer with `sources[]` and citations |
+| `GET` | `/api/v1/delivery/pharmacies` | List simulated pharmacies (`?active_only=false` for all) |
+| `GET` | `/api/v1/delivery/pharmacies/{id}` | One simulated pharmacy |
+| `GET` | `/api/v1/pharmacy/profile` | Linked pharmacy profile (pharmacy role only) |
 
 ### Example: register, upload and explain
 
@@ -274,10 +284,40 @@ The suite covers:
 - Ollama client: `think=false` for reasoning models, think-block stripping, failure handling (`tests/test_ollama_provider.py`)
 - Hosted-provider consent gate (`tests/test_providers.py`)
 - RAG chunking, user-filter privacy, safety refusal, citations and fallback (`tests/test_rag.py`)
+- Delivery seed idempotency, model relationships, role enforcement and state transitions (`tests/test_delivery_foundation.py`)
 
-The full suite is **137 tests**. AI calls are mocked/disabled in tests, so no
+The full suite is **151 tests**. AI calls are mocked/disabled in tests, so no
 Ollama or Qdrant instance is required, and the OCR tests skip automatically when
 Tesseract is not installed.
+
+## Delivery foundation (Phase 7A)
+
+The delivery module lives in `app/modules/delivery/` (models, schemas, service,
+router, `status_machine.py`) with the pharmacy role gate in
+`app/modules/pharmacy/`. Its tables are imported from `app/models/__init__.py`
+so Alembic autogenerate and the SQLite test schema see them.
+
+`users` adds `role` (`customer`, `pharmacy`, `rider`, `admin`), `phone` and a
+nullable `pharmacy_id` for pharmacy staff. `pharmacy_inventory` references the
+shared `medicines` catalogue and adds the sellable SKU, stock, reserved stock,
+price and a per-SKU `prescription_required` flag. Orders can only change status
+through `status_machine.apply_transition()`, which validates the transition and
+the actor's role and writes `order_status_history`; delivery statuses also append
+a `delivery_tracking` event.
+
+`data/delivery/seed.json` holds 4 clearly simulated Bhopal pharmacies (3 active),
+35 inventory rows and demo staff accounts. The loader
+(`services/delivery/seed.py`) is idempotent and runs on startup, or manually:
+
+```powershell
+cd ..
+backend\.venv\Scripts\python.exe scripts\seed_delivery.py --replace
+```
+
+Every pharmacy and inventory row carries `is_simulated=true`, and the API returns
+a simulated-data disclaimer. Demo passwords are for local demonstration only;
+set `DELIVERY_SEED_DEMO_ACCOUNTS=false` outside a demo. See
+[`../docs/DELIVERY.md`](../docs/DELIVERY.md) for the tables, roles and demo logins.
 
 ## RAG chatbot (Phase 6)
 

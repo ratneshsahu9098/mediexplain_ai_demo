@@ -84,6 +84,38 @@ RAG improves grounding but **does not guarantee medical accuracy**. Retrieved
 chunks can be incomplete or the model can misread them; the UI therefore shows
 the exact passages and page numbers beside every answer.
 
+### Medicine delivery guardrails (Phase 7A)
+
+- **Simulated data is labelled everywhere.** Every seeded pharmacy and inventory
+  row has `is_simulated=true`, names contain "Simulated", and the listing API
+  returns a `simulated_data_disclaimer`. The 60-minute target is described as a
+  service goal, never a guarantee.
+- **Prescription medicines need a human pharmacist.** Inventory rows carry
+  `prescription_required`; a qualified pharmacy-role reviewer must approve before
+  dispensing. The decision is stored in `pharmacist_reviews` with reviewer,
+  notes and timestamp, separately from any AI explanation.
+- **The AI does not order, prescribe or substitute.** The delivery module does
+  not call the LLM. Medicine selection is based on the shared catalogue, the
+  chosen brand/strength/formulation is confirmed explicitly, and image
+  recognition (later) must require the same confirmation.
+- **Customers cannot grant themselves pharmacy powers.** Pharmacy, rider and
+  admin routes use role dependencies. A customer can never approve a
+  prescription, accept an order, change stock or set a delivery status.
+- **Stock changes are transactional.** `stock_quantity` and
+  `reserved_quantity` are constrained, and Phase 7C confirms orders and reserves
+  stock in one transaction so a final unit cannot be sold twice.
+- **Every order change is auditable.** `order_status_history` records old/new
+  status, actor, role and note. Delivery events are appended to
+  `delivery_tracking`; nothing overwrites history.
+- **Prescriptions are private.** Files live under `PRESCRIPTION_DIR`, not a
+  public static path. Owner-facing schemas never expose `file_path`, and download
+  links will be authenticated and short-lived.
+- **No card data.** `payments` holds only a demo provider, method, amount,
+  status and reference. A compliant payment provider will own real credentials.
+- **Real operations need real agreements.** The prototype must stay on simulated
+  pharmacies until Indian drug-sale, prescription, pharmacist, privacy and
+  delivery requirements are reviewed with qualified professionals.
+
 ## Privacy and security
 
 ### Implemented (MVP)

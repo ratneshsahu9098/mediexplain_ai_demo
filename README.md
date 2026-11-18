@@ -73,6 +73,8 @@ Report-grounded chatbot with RAG retrieval + source citations
 | 15 | Medicine AI explanation (catalogue-grounded, EN/HI/Hinglish) | ✅ Implemented |
 | 16 | RAG medicine chat (retrieved reference + citations) | ✅ Implemented |
 | 17 | Export & sharing (PDF) | ⏳ Planned |
+| 18 | Quick Medicine Delivery foundation (7A: simulated pharmacies, roles, order state machine) | ✅ Implemented |
+| 19 | Delivery store, checkout, pharmacy/rider dashboards (7B–7E) | ⏳ Planned |
 
 Legend: ✅ working code + tests · 🚧 under construction · ⏳ planned.
 
@@ -118,6 +120,7 @@ Seven layers: **frontend → API → processing → analysis → retrieval → A
 | AI inference | Ollama + Qwen (local), OpenRouter or other hosted LLM |
 | Medicine data | Curated seed set + openFDA drug labels + RxNorm |
 | Embeddings / RAG | Sentence Transformers (`paraphrase-multilingual-MiniLM-L12-v2`, 384-d), Qdrant |
+| Delivery | FastAPI module + PostgreSQL; Bhopal pharmacies are simulated demo data |
 | Auth | JWT + bcrypt |
 | Deployment | Docker / Docker Compose |
 
@@ -127,19 +130,23 @@ Seven layers: **frontend → API → processing → analysis → retrieval → A
 MediExplain/
 ├── backend/                  # FastAPI service + processing pipeline
 │   ├── app/                  # API layer (routes, models, schemas, core)
+│   │   └── modules/          # delivery + pharmacy business modules
 │   ├── services/             # Document → analysis → explanation pipeline
 │   ├── services/medicines/   # Medicine search, seeding + label verification
+│   ├── services/delivery/    # Simulated pharmacy seed loader
 │   ├── data/medicines/       # Curated medicine reference set (seed.json)
+│   ├── data/delivery/        # Simulated Bhopal pharmacies + inventory
 │   ├── migrations/           # Alembic database migrations
 │   ├── tests/                # Pytest suite
 │   └── README.md
 ├── frontend/                 # React + Vite client (in progress)
 ├── data/                     # Runtime data (git-ignored)
 │   ├── uploads/              # Private uploaded reports
+│   ├── prescriptions/        # Private prescriptions (never public)
 │   └── processed/            # Optional processed artifacts
 ├── docker-compose.yml        # PostgreSQL + Qdrant (report and medicine vectors)
 ├── samples/                  # Synthetic reports for demos and tests
-├── scripts/                  # Sample-report generator
+├── scripts/                  # Sample generator, demo + delivery seeds
 ├── docs/                     # Architecture, API, safety notes
 ├── .env.example
 └── README.md
@@ -250,6 +257,20 @@ The script is safe to re-run: it resets the demo password and skips reports that
 are already attached. These are **development-only** credentials — change or
 remove them before any public deployment.
 
+The delivery module also seeds clearly labelled **simulated** pharmacy, rider and
+admin accounts (`pharmacy.mp.nagar@demo.mediexplain.app` /
+`DemoPharmacy123`, `rider.demo@demo.mediexplain.app` / `DemoRider123`,
+`admin.demo@demo.mediexplain.app` / `DemoAdmin123`). See
+[`docs/DELIVERY.md`](docs/DELIVERY.md) for the full list, seed rules and safety
+notes. To refresh the simulated pharmacy set:
+
+```powershell
+backend\.venv\Scripts\python.exe scripts\seed_delivery.py --replace
+```
+
+Every seeded pharmacy, stock level and price is fabricated demonstration data,
+not a real business.
+
 ## API overview
 
 | Method | Endpoint | Purpose |
@@ -278,8 +299,11 @@ remove them before any public deployment.
 | `POST` | `/api/v1/rag/index-report/{id}` | Index one owned report into Qdrant |
 | `POST` | `/api/v1/rag/index-medicine/{id}` | Index one medicine reference |
 | `POST` | `/api/v1/rag/chat` | Retrieval-augmented chat with cited sources |
+| `GET` | `/api/v1/delivery/pharmacies` | List simulated pharmacies (auth required) |
+| `GET` | `/api/v1/delivery/pharmacies/{id}` | One simulated pharmacy |
+| `GET` | `/api/v1/pharmacy/profile` | Pharmacy-role profile (role-gated) |
 
-All `/api/reports*`, `/api/medicines*` and `/api/v1/rag*` endpoints require `Authorization: Bearer <token>` and enforce per-user ownership where applicable.
+All `/api/reports*`, `/api/medicines*`, `/api/v1/rag*` and `/api/v1/delivery*` endpoints require `Authorization: Bearer <token>` and enforce per-user ownership or role checks where applicable. The delivery pharmacy listing is read-only in Phase 7A; every record is simulated demonstration data.
 
 ## Safety and privacy
 
@@ -291,6 +315,9 @@ All `/api/reports*`, `/api/medicines*` and `/api/v1/rag*` endpoints require `Aut
 - Medicine explanations are grounded only in the stored catalogue row; there is no dosing field and the prompt forbids a dose, frequency or schedule.
 - RAG retrieval applies a `user_id` filter to every report search, and ownership is re-checked in the backend before indexing or answering. Report vectors live in a separate `medical_reports` collection from the shared `verified_medicines` collection.
 - RAG answers may only cite retrieved evidence, must mark curated vs label-verified medicine text, and refuse dosing, diagnosis and treatment requests before retrieval.
+- Delivery pharmacies, inventory, prices and ETAs are simulated demo data and are labelled as such. The 60-minute target is a service goal, not a guarantee.
+- Prescription-only delivery items require a pharmacist review stored in `pharmacist_reviews`; the AI never diagnoses, prescribes, substitutes or gives dosing. Pharmacy/rider/admin routes are role-gated, and customers cannot approve their own prescription or change stock.
+- Prescriptions are stored privately under `PRESCRIPTION_DIR`; order changes are written to `order_status_history`, and payment records never contain card credentials.
 - Hosted LLM providers stay disabled (`ALLOW_EXTERNAL_AI=false`) until explicit consent exists for sending health text off the machine.
 - Original laboratory values, units and reference ranges are preserved verbatim.
 - A critical-value flag uses a configurable threshold table that **must be clinically validated** before any real deployment.
@@ -309,7 +336,9 @@ For an India deployment, review the DPDP framework and applicable medical-device
 
 **Phase 6 — RAG chatbot (complete):** two Qdrant collections (`medical_reports`, `verified_medicines`), multilingual sentence-transformer embeddings, user-scoped retrieval, cited answers and source panels in report and medicine chat.
 
-**Phase 7 — Health records & analytics dashboard (next):** report history, cross-date comparison, laboratory trend charts, medicine history and downloadable summaries.
+**Phase 7 — Quick Medicine Delivery (7A complete, 7B–7F next):** a simulated Bhopal pharmacy module sharing authentication and the medicine catalogue. Phase 7A adds the pharmacy, inventory, prescription, order, payment and audit tables, customer/pharmacy/rider/admin roles, a controlled order state machine and an idempotent simulated seed set. Store, checkout, pharmacist review, rider tracking and analytics follow.
+
+**Phase 8 — Health records & analytics dashboard (deferred):** report history, cross-date comparison, laboratory trend charts, medicine history and downloadable summaries.
 
 See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the 10-week plan and task tracker.
 
@@ -319,6 +348,7 @@ See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the 10-week plan and task tracker.
 - [`frontend/README.md`](frontend/README.md) — frontend setup (in progress)
 - [`docs/README.md`](docs/README.md) — documentation index
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — system and data-flow design
+- [`docs/DELIVERY.md`](docs/DELIVERY.md) — delivery tables, roles, simulated seed data and state machine
 - [`docs/SAFETY.md`](docs/SAFETY.md) — medical safety and privacy requirements
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) — milestones and checklist
 

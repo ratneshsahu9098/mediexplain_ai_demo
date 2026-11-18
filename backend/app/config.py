@@ -36,6 +36,7 @@ class Settings(BaseSettings):
 
     upload_dir: str = "../data/uploads"
     processed_dir: str = "../data/processed"
+    prescription_dir: str = "../data/prescriptions"
     max_upload_mb: int = 15
     max_pdf_pages: int = 25
     allowed_extensions: str = ".pdf,.jpg,.jpeg,.png"
@@ -76,6 +77,16 @@ class Settings(BaseSettings):
     openfda_base_url: str = "https://api.fda.gov/drug/label.json"
     rxnorm_base_url: str = "https://rxnav.nlm.nih.gov/REST/drugs.json"
 
+    # --- Quick Medicine Delivery (Phase 7) ---
+    # Load the simulated Bhopal pharmacy set and demo staff accounts on startup.
+    delivery_autoload_seed: bool = True
+    # Demo staff accounts have published passwords; disable in any real deployment.
+    delivery_seed_demo_accounts: bool = True
+    delivery_target_minutes: int = 60
+    delivery_max_radius_km: float = 5.0
+    delivery_default_prep_minutes: int = 15
+    delivery_default_delivery_fee: float = 25.0
+
     # Sending report or medicine text to a hosted model leaves the machine, so it
     # stays off until the operator opts in. Local Ollama is always allowed.
     allow_external_ai: bool = False
@@ -99,6 +110,10 @@ class Settings(BaseSettings):
         return self._resolve(self.processed_dir)
 
     @property
+    def prescription_path(self) -> Path:
+        return self._resolve(self.prescription_dir)
+
+    @property
     def max_upload_bytes(self) -> int:
         return self.max_upload_mb * 1024 * 1024
 
@@ -116,6 +131,7 @@ class Settings(BaseSettings):
     def ensure_directories(self) -> None:
         self.upload_path.mkdir(parents=True, exist_ok=True)
         self.processed_path.mkdir(parents=True, exist_ok=True)
+        self.prescription_path.mkdir(parents=True, exist_ok=True)
 
 
 @lru_cache

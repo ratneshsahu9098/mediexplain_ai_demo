@@ -13,6 +13,7 @@ _TEST_ROOT = Path(tempfile.mkdtemp(prefix="mediexplain-test-"))
 os.environ["DATABASE_URL"] = f"sqlite:///{(_TEST_ROOT / 'test.db').as_posix()}"
 os.environ["UPLOAD_DIR"] = str(_TEST_ROOT / "uploads")
 os.environ["PROCESSED_DIR"] = str(_TEST_ROOT / "processed")
+os.environ["PRESCRIPTION_DIR"] = str(_TEST_ROOT / "prescriptions")
 os.environ["AI_PROVIDER"] = "none"
 os.environ["SECRET_KEY"] = "test-secret-key-not-for-production"
 os.environ["ENVIRONMENT"] = "test"

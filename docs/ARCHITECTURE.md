@@ -10,6 +10,7 @@
 | Analysis | Python (deterministic) | Value/range comparison, flags |
 | Medicines | Python + seed JSON + openFDA/RxNorm | Reference lookup, OCR matching, verification |
 | Retrieval | Sentence Transformers + Qdrant | Chunking, embeddings, user-scoped similarity search |
+| Delivery | FastAPI module + PostgreSQL | Pharmacies, inventory, prescriptions, orders, state machine |
 | AI | Ollama + Qwen / OpenRouter / hosted LLM | Explanations, chat, grounded generation |
 | Storage | PostgreSQL + Qdrant | Metadata, reports, knowledge vectors |
 
@@ -234,6 +235,64 @@ Design choices:
   instead of failing.
 - Qdrant or model unavailability returns HTTP 503 with a message telling the
   operator to start Qdrant. The rest of the application keeps working.
+
+## 4c. Delivery foundation (Phase 7A)
+
+The delivery module is intentionally separate from report analysis and RAG. It
+shares `users` for authentication and `medicines` for the catalogue, but owns its
+pharmacy, prescription, order and audit tables.
+
+```mermaid
+erDiagram
+    USERS ||--o{ DELIVERY_ADDRESSES : saves
+    USERS ||--o{ PRESCRIPTIONS : uploads
+    USERS ||--o{ ORDERS : places
+    USERS ||--o{ PHARMACIST_REVIEWS : reviews
+    USERS ||--o{ DELIVERY_ASSIGNMENTS : rides
+
+    PHARMACIES ||--o{ PHARMACY_INVENTORY : stocks
+    PHARMACIES ||--o{ ORDERS : fulfils
+    MEDICINES ||--o{ PHARMACY_INVENTORY : sellable_as
+    PRESCRIPTIONS ||--o{ ORDERS : supports
+
+    ORDERS ||--o{ ORDER_ITEMS : contains
+    ORDERS ||--o{ PHARMACIST_REVIEWS : audited_by
+    ORDERS ||--o{ DELIVERY_TRACKING : tracks
+    ORDERS ||--o{ PAYMENTS : paid_by
+    ORDERS ||--o{ ORDER_STATUS_HISTORY : changes
+    ORDERS ||--o| DELIVERY_ASSIGNMENTS : assigned_to
+```
+
+- **Simulation is a database fact.** `pharmacies.is_simulated` and
+  `pharmacy_inventory.is_simulated` are returned by the API alongside a
+  disclaimer, so seed data cannot silently look like a real business.
+- **The catalogue is not duplicated.** `pharmacy_inventory` stores the sellable
+  SKU (brand, strength, formulation, price, prescription flag) and references
+  `medicines.id` for the shared educational reference text.
+- **Stock has two numbers.** `stock_quantity` is physical stock and
+  `reserved_quantity` is promised stock. Check constraints prevent negative counts
+  or over-reservation; Phase 7C reserves inside the order-confirmation
+  transaction.
+- **Roles gate the dashboards.** `users.role` is `customer`, `pharmacy`, `rider`
+  or `admin`; pharmacy staff also carry `users.pharmacy_id`. Route dependencies
+  check the role before any service logic runs, and later phases also check that
+  an order belongs to the caller's pharmacy or rider assignment.
+- **Status is controlled.** `app/modules/delivery/status_machine.py` holds the
+  only allowed transitions, the roles permitted to take them and
+  `apply_transition()`, which writes `order_status_history` and a
+  `delivery_tracking` event in the same transaction. No route assigns
+  `order.status` directly.
+- **Prescriptions stay private.** `prescriptions.file_path` points into
+  `PRESCRIPTION_DIR`, is never serialised, and later download links will be
+  authenticated and short-lived. Review decisions are recorded separately in
+  `pharmacist_reviews`, never as an AI explanation.
+- **Payment records are placeholders.** `payments` stores a demo method, amount
+  and reference only. Card credentials are out of scope for the prototype.
+
+Simulated seed data comes from `backend/data/delivery/seed.json` and is loaded by
+an idempotent service (`services/delivery/seed.py`) on startup or via
+`scripts/seed_delivery.py`. See [`DELIVERY.md`](DELIVERY.md) for the full table
+list, role matrix and demo accounts.
 
 ## 5. Error handling
 

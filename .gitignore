@@ -22,9 +22,11 @@ htmlcov/
 # Runtime data (medical documents must never be committed)
 data/uploads/*
 data/processed/*
+data/prescriptions/*
 data/vector_db/*
 !data/uploads/.gitkeep
 !data/processed/.gitkeep
+!data/prescriptions/.gitkeep
 !data/vector_db/.gitkeep
 
 # Frontend

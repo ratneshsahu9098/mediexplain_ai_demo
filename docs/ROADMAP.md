@@ -78,7 +78,21 @@ indexed (9 chunks), English/Hindi/Hinglish answers cite the correct hemoglobin
 value and page, the medicine RAG answer cites its catalogue source, and a second
 user receives `404` for the first user's report.
 
-### Phase 7 — Health records & analytics dashboard (next)
+### Phase 7 — Quick Medicine Delivery (7A complete; 7B–7F next)
+
+- [x] 7A Delivery models, relationships and Alembic migration
+- [x] 7A Account roles (`customer`, `pharmacy`, `rider`, `admin`) and pharmacy scoping
+- [x] 7A Controlled order state machine with full `order_status_history`
+- [x] 7A Simulated Bhopal pharmacies, inventory and demo staff seed data
+- [x] 7A Pharmacy listing API with explicit simulated-data disclaimer
+- [x] 7A Role-gated pharmacy profile endpoint
+- [ ] 7B Medicine catalogue search, inventory and availability
+- [ ] 7C Cart, addresses, prescription upload, checkout and safe stock reservation
+- [ ] 7D Pharmacy dashboard, accept/reject and separate pharmacist review
+- [ ] 7E Rider assignment, pickup/delivery status and customer timeline
+- [ ] 7F Notifications, analytics, end-to-end tests and admin view
+
+### Phase 8 — Health records & analytics dashboard (deferred)
 
 - [ ] Medical report history with filters
 - [ ] Compare reports across dates
@@ -98,8 +112,8 @@ user receives `404` for the first user's report.
 | 5 | Extraction + analysis engine | Structured medical data |
 | 6 | Ollama + Qwen explanations | AI explanations |
 | 7 | RAG knowledge base + citations | Working chatbot |
-| 8 | History, comparison, charts, export | Complete dashboard |
-| 9 | Accuracy, security, authorization testing | Tested application |
+| 8 | Medicine store, checkout, pharmacy dashboard | Working delivery prototype |
+| 9 | Rider tracking, analytics, security tests | Integrated prototype |
 | 10 | Deployment, docs, PPT, demo | Final submission |
 
 ## Checklist
@@ -137,6 +151,17 @@ user receives `404` for the first user's report.
 - [x] CSV catalogue importer (source required, dosing refused)
 - [ ] Expand the curated dataset beyond 22 medicines
 
+### Delivery
+- [x] Pharmacy, inventory, prescription, order and audit tables
+- [x] Customer / pharmacy / rider / admin role model
+- [x] Simulated Bhopal seed data with explicit simulation flags
+- [x] Role-aware order state machine
+- [x] Pharmacy listing and role-gated pharmacy profile APIs
+- [ ] Medicine store and checkout UI
+- [ ] Prescription upload and pharmacist review workflow
+- [ ] Rider tracking and customer timeline
+- [ ] Admin delivery analytics
+
 ### Advanced
 - [ ] History + comparison UI
 - [ ] Analytics + PDF export
@@ -145,6 +170,7 @@ user receives `404` for the first user's report.
 - [x] Extraction and analysis unit tests
 - [x] End-to-end API flow test
 - [x] RAG tests: chunking, user filter, safety refusal, citations, fallback, 503
+- [x] Delivery foundation tests: seed idempotency, relationships, roles, state machine
 - [ ] Measured accuracy on verified dataset
 - [ ] Privacy and authorization review
 
