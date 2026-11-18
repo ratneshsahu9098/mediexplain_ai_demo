@@ -53,6 +53,37 @@ The service validates that no numeric value from the report is altered in the re
 - Report and medicine explanations cite their source and mark a curated summary
   as not label-confirmed.
 
+### RAG guardrails (Phase 6)
+
+- **Retrieval cannot cross users.** Report chunks carry `user_id`; every report
+  search filter includes it, and the route re-loads the report with
+  `id + user_id` before indexing or answering. A guessed report id from another
+  account returns `404` before any embedding or vector search happens.
+- **Private and shared knowledge are physically separated** into
+  `medical_reports` and `verified_medicines` collections.
+- **Answers are evidence-bound.** The prompt contains only retrieved chunks and
+  requires a citation (`[R1]`, `[M1]`) for factual claims. If nothing is
+  retrieved above the similarity threshold, the answer says so instead of using
+  model memory.
+- **Safety runs before retrieval.** Requests for a dose, a diagnosis, a treatment
+  choice or "which medicine should I take" are refused deterministically in all
+  three languages, with no sources and no model call.
+- **Medicine evidence is labelled.** Each chunk records `verified`; the prompt
+  must distinguish "curated summary, not label-confirmed" from a verified
+  drug-label record.
+- **Offline behaviour is safe.** When the provider is unavailable, the fallback
+  repeats retrieved text with its citations and adds a "not a diagnosis or
+  medicine advice" note; it does not generate new clinical claims.
+- **No silent guessing.** Qdrant/model failures return `503` rather than an
+  ungrounded answer.
+- Report text is embedded locally by Sentence Transformers. Only the retrieved
+  passages are sent to the configured LLM, and hosted providers remain behind
+  `ALLOW_EXTERNAL_AI`.
+
+RAG improves grounding but **does not guarantee medical accuracy**. Retrieved
+chunks can be incomplete or the model can misread them; the UI therefore shows
+the exact passages and page numbers beside every answer.
+
 ## Privacy and security
 
 ### Implemented (MVP)
@@ -67,6 +98,9 @@ The service validates that no numeric value from the report is altered in the re
 - No report contents written to application logs.
 - Hosted AI is off by default (`ALLOW_EXTERNAL_AI=false`); only local Ollama may
   receive extracted text until an explicit consent flow exists.
+- Report vectors are stored in a separate collection and are always queried with
+  the authenticated user's id; medicine vectors are shared and contain no user
+  data.
 - Configurable secrets via environment variables; `.env` is git-ignored.
 
 ### Required before any real deployment

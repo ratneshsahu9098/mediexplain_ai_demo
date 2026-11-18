@@ -115,6 +115,25 @@ export const api = {
       `/api/medicines/${medicineId}/explain?language=${encodeURIComponent(language)}`,
       { method: 'POST' },
     ),
+
+  // Phase 6 — retrieval-augmented chat.
+  indexReport: (reportId, force = false) =>
+    request(`/api/v1/rag/index-report/${reportId}?force=${force}`, { method: 'POST' }),
+
+  indexMedicine: (medicineId, force = false) =>
+    request(`/api/v1/rag/index-medicine/${medicineId}?force=${force}`, { method: 'POST' }),
+
+  ragChat: ({ message, language = 'en', reportId, medicineId, history = [] }) =>
+    request('/api/v1/rag/chat', {
+      method: 'POST',
+      body: {
+        message,
+        language,
+        report_id: reportId ?? null,
+        medicine_id: medicineId ?? null,
+        history,
+      },
+    }),
 }
 
 export function uploadReport(file, onProgress) {

@@ -2,7 +2,8 @@
 
 React + Vite client for MediExplain AI. Implements the full journey: landing →
 register/login → dashboard → upload → report analysis → AI explanations and
-report chat → medicine search, photo scan and catalogue-grounded explanations.
+RAG report chat → medicine search, photo scan, catalogue-grounded explanations
+and RAG medicine chat.
 
 ## Setup
 
@@ -28,8 +29,8 @@ The backend must be running and its `FRONTEND_ORIGINS` must include the frontend
 | `/register` | Register | Creates account then signs in |
 | `/app` | Dashboard | Totals, latest analysis, recent reports, empty state |
 | `/app/upload` | Upload | Drag & drop, validation, image preview, progress |
-| `/app/reports/:id` | Report analysis | Results table, flags, critical alert, explanations, chat |
-| `/app/medicines` | Medicine intelligence | Search, photo scan, sources, AI explanation |
+| `/app/reports/:id` | Report analysis | Results table, flags, critical alert, explanations, RAG chat |
+| `/app/medicines` | Medicine intelligence | Search, photo scan, sources, AI explanation, RAG chat |
 | `*` | Not found | — |
 
 ## Structure
@@ -61,11 +62,14 @@ frontend/
 - AI explanations are labelled with their source (`Offline template` or `AI · provider`).
 - The original extracted value, unit and report range stay visible above the explanation.
 - Medicine explanations show their source references and never a dose or schedule.
+- RAG chat auto-indexes the selected report or medicine before asking, shows every
+  retrieved passage with its `[R1]`/`[M1]` reference, page and match score, and
+  labels "Evidence only · AI offline" when the deterministic fallback answered.
 - The report can be deleted from the UI, including its stored file.
 
-## Next frontend work (Phase 6)
+## Next frontend work (Phase 7)
 
-- Medicine-grounded chat with its own history.
-- Multi-report comparison and trend charts (Recharts).
+- Cross-report comparison and laboratory trend charts.
+- Medicine history and a health summary dashboard.
 - PDF export and sharing.
-- Hindi UI copy (explanations already support Hindi/Hinglish).
+- Hindi UI copy (explanations and chat already support Hindi/Hinglish).

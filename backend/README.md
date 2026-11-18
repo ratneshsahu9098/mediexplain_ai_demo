@@ -8,7 +8,9 @@ FastAPI backend for report upload, document processing, structured extraction, r
 - Tesseract OCR (optional, needed for scanned reports)
   - Windows: install from <https://github.com/UB-Mannheim/tesseract/wiki>
   - Set `TESSERACT_CMD` in `.env` if it is not on `PATH`
-- Ollama + a Qwen model (optional, needed for LLM explanations)
+- Qdrant (needed for the Phase 6 RAG chatbot)
+- Ollama + a Qwen model (optional, needed for LLM explanations and answers; RAG
+  falls back to retrieved evidence when the model is offline)
 
 ## Setup
 
@@ -24,14 +26,19 @@ uvicorn app.main:app --reload --port 8000
 - Swagger UI: <http://localhost:8000/docs>
 - Health: <http://localhost:8000/api/health>
 
-PostgreSQL is required. Start it from the repository root before the API:
+PostgreSQL and Qdrant are required for real use. Start them from the repository root before the API:
 
 ```powershell
-docker compose up -d postgres
+docker compose up -d postgres qdrant
 ```
 
 The API applies Alembic migrations automatically on startup (`AUTO_MIGRATE=true`).
 The `data/` directories are created automatically on first start.
+
+The first RAG request downloads
+`sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (~470 MB) into the
+Hugging Face cache; later runs load it from disk. Without internet access the
+first download fails and RAG endpoints return `503`.
 
 For a quick SQLite fallback without Docker, set
 `DATABASE_URL=sqlite:///./mediexplain.db`; the schema is then created from the
@@ -78,6 +85,16 @@ All settings come from environment variables / `.env` (see `../.env.example`).
 | `OPENFDA_API_KEY` | empty | Optional; raises the openFDA rate limit |
 | `OPENFDA_BASE_URL` | `https://api.fda.gov/drug/label.json` | Drug label endpoint |
 | `RXNORM_BASE_URL` | `https://rxnav.nlm.nih.gov/REST/drugs.json` | RxNorm name lookup |
+| `QDRANT_URL` | `http://localhost:6333` | Qdrant REST endpoint |
+| `QDRANT_API_KEY` | empty | Qdrant API key (not needed locally) |
+| `RAG_ENABLED` | `true` | Enable RAG endpoints and retrieval |
+| `RAG_EMBEDDING_MODEL` | `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | Multilingual 384-d model |
+| `RAG_EMBEDDING_DEVICE` | `cpu` | `cpu` or `cuda` |
+| `RAG_REPORTS_COLLECTION` | `medical_reports` | Private per-user report vectors |
+| `RAG_MEDICINES_COLLECTION` | `verified_medicines` | Shared medicine reference vectors |
+| `RAG_TOP_K` | `6` | Retrieved chunks per query |
+| `RAG_MIN_SCORE` | `0.12` | Minimum cosine similarity |
+| `RAG_INDEX_BATCH_SIZE` | `32` | Embedding batch size |
 
 ## Processing pipeline
 
@@ -90,6 +107,8 @@ services/document_processor.py   orchestration + persisted artifacts
 ├── test_parser.py               line parser → structured test results
 ├── medical_analyzer.py          range comparison, unit conversion, flags
 ├── explanation_service.py       LLM explanations + deterministic fallback
+├── rag_service.py               chunking, embeddings, Qdrant indexing/retrieval
+├── rag_chat.py                  RAG safety, cited generation, evidence fallback
 └── ai/
     ├── llm_provider.py          provider interface + factory
     ├── ollama_provider.py       local Ollama client
@@ -145,6 +164,9 @@ Unit conversion is applied only when the value unit and reference-range unit dif
 | `GET` | `/api/medicines/{id}` | Uses, precautions, side effects, sources |
 | `POST` | `/api/medicines/{id}/verify` | Verify against openFDA + RxNorm |
 | `POST` | `/api/medicines/{id}/explain` | Catalogue-grounded explanation (`?language=en`) |
+| `POST` | `/api/v1/rag/index-report/{id}` | Index one owned report into Qdrant |
+| `POST` | `/api/v1/rag/index-medicine/{id}` | Index one medicine reference |
+| `POST` | `/api/v1/rag/chat` | RAG answer with `sources[]` and citations |
 
 ### Example: register, upload and explain
 
@@ -251,10 +273,37 @@ The suite covers:
 - Medicine explanations: template fallback, catalogue grounding, languages, no dosing (`tests/test_medicine_explain.py`)
 - Ollama client: `think=false` for reasoning models, think-block stripping, failure handling (`tests/test_ollama_provider.py`)
 - Hosted-provider consent gate (`tests/test_providers.py`)
+- RAG chunking, user-filter privacy, safety refusal, citations and fallback (`tests/test_rag.py`)
 
-The full suite is **109 tests**. AI calls are mocked/disabled in tests, so no
-Ollama instance is required, and the OCR tests skip automatically when
+The full suite is **137 tests**. AI calls are mocked/disabled in tests, so no
+Ollama or Qdrant instance is required, and the OCR tests skip automatically when
 Tesseract is not installed.
+
+## RAG chatbot (Phase 6)
+
+`services/rag_service.py` chunks extracted report results and medicine
+reference sections, embeds them with a multilingual Sentence Transformers model,
+and stores them in two Qdrant collections:
+
+| Collection | Contents | Filter |
+|------------|----------|--------|
+| `medical_reports` | One chunk per result + a report summary | `user_id` always, plus `report_id` |
+| `verified_medicines` | Overview, uses, precautions, side effects, prescription reading | `medicine_id` when scoped |
+
+Indexing is idempotent: point ids are deterministic UUIDv5 values and a content
+hash is stored in the payload, so re-indexing unchanged content does nothing.
+Ownership is checked in the route (`id + user_id`) before any embedding, and the
+`user_id` condition is repeated in every Qdrant report filter.
+
+`services/rag_chat.py` performs a deterministic safety check *before* retrieval
+(dose / diagnosis / treatment requests are refused in EN/HI/Hinglish), builds a
+cited prompt from the retrieved chunks, and falls back to an evidence-only answer
+when the LLM is offline. If Qdrant or the model is unavailable the endpoint
+returns `503` with a clear start-up instruction instead of an ungrounded answer.
+
+Run the dependency locally with `docker compose up -d qdrant` (REST `6333`,
+dashboard at <http://localhost:6333/dashboard>). The first request downloads the
+embedding model; it is cached for later runs.
 
 ## Adding a new laboratory test
 

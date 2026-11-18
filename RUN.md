@@ -12,7 +12,7 @@ This guide runs the full app locally: **FastAPI backend** on `http://localhost:8
 |---|---|---|
 | Python | 3.10+ | Backend |
 | Node.js + npm | Node 18+ | Frontend |
-| Docker Desktop | any recent | PostgreSQL (and Qdrant later) |
+| Docker Desktop | any recent | PostgreSQL + Qdrant |
 | Tesseract OCR | any recent | Scanned PDFs / JPG / PNG uploads (optional) |
 | Ollama **or** an OpenRouter key | — | Real AI explanations and chat (optional) |
 
@@ -35,7 +35,7 @@ ollama --version
 Start Docker Desktop, then from the repository root:
 
 ```powershell
-docker compose up -d postgres
+docker compose up -d postgres qdrant
 docker compose ps
 ```
 
@@ -90,7 +90,7 @@ On first start the backend applies any pending migrations and creates the `data/
 ### macOS / Linux equivalents
 
 ```bash
-docker compose up -d postgres
+docker compose up -d postgres qdrant
 cd backend
 python3 -m venv .venv
 source .venv/bin/activate
@@ -255,7 +255,7 @@ This rewrites `samples/sample_cbc_report.pdf` and `samples/sample_lipid_report.p
 |---|---|
 | `Activate.ps1 ... cannot be loaded` | Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, then reactivate. |
 | `docker` cannot connect to the daemon | Start Docker Desktop and wait for "Engine running", then retry. |
-| `Connection refused` / `could not connect to server: localhost:5432` | Run `docker compose up -d postgres`, check `docker compose ps`, and confirm `DATABASE_URL` in `backend/.env`. |
+| `Connection refused` / `could not connect to server: localhost:5432` | Run `docker compose up -d postgres qdrant`, check `docker compose ps`, and confirm `DATABASE_URL` in `backend/.env`. |
 | `relation "users" does not exist` | Migrations did not run. From `backend/`, run `alembic upgrade head` (or set `AUTO_MIGRATE=true`). |
 | `alembic` command not found | Activate the venv, or use `python -m alembic ...`. |
 | `Could not reach the server at http://localhost:8000` | Start the backend and confirm `/api/health` returns `status: ok`. |
@@ -266,6 +266,9 @@ This rewrites `samples/sample_cbc_report.pdf` and `samples/sample_lipid_report.p
 | `415` / unsupported type | Only `.pdf`, `.jpg`, `.jpeg` and `.png` are accepted. |
 | Scanned report extracts nothing | Check `ocr_available` and `TESSERACT_CMD`; use a sharper, upright, well-lit image. |
 | Explanations show `Offline template` | No AI provider is reachable. Start Ollama or set a valid OpenRouter key, then restart. |
+| RAG chat returns `503` / "retrieval service is not available" | Start Qdrant (`docker compose up -d qdrant`) and confirm <http://127.0.0.1:6333/healthz> passes. |
+| First RAG request hangs or fails | The embedding model (~470 MB) is downloading. Check internet access, then retry; later requests use the local cache. |
+| RAG says "no matching reference" | The question did not match any stored chunk. Name a specific test, medicine or side effect. |
 | Demo login fails | Re-run `scripts/seed_demo.py` from the repository root. |
 
 ---
@@ -275,6 +278,7 @@ This rewrites `samples/sample_cbc_report.pdf` and `samples/sample_lipid_report.p
 | URL | Purpose |
 |---|---|
 | <http://localhost:5173> | App (frontend) |
+| <http://127.0.0.1:6333/dashboard> | Qdrant collections and points |
 | <http://localhost:8000> | API root |
 | <http://localhost:8000/docs> | Swagger UI |
 | <http://localhost:8000/api/health> | Health + AI/OCR status |
@@ -294,7 +298,7 @@ backend/data/medicines/catalogue_template.csv  header for verified imports
 backend/migrations/ Alembic schema migrations
 backend/tests/      pytest suite
 frontend/src/       React pages, components, API client
-docker-compose.yml  PostgreSQL 16 (+ Qdrant behind the "rag" profile)
+docker-compose.yml  PostgreSQL 16 + Qdrant vector database
 data/uploads/       private uploaded reports (git-ignored)
 samples/            synthetic reports for demos and tests
 scripts/            sample generator + demo seed + medicine catalogue import

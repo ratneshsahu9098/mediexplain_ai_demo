@@ -31,5 +31,9 @@
 | OCR character error rate (scanned) | report separately | _pending_ |
 | Ordinary API response | < 2 s | _pending_ |
 | AI explanation generation | < 30 s | _pending_ |
+| RAG retrieval recall@6 (labelled questions) | ≥ 90% | _pending_ |
+| RAG citation accuracy (cited chunk supports the claim) | ≥ 95% | _pending_ |
+| Cross-user retrieval leakage | 0 incidents | **0 in automated tests** |
+| First RAG response after model cache warm | < 10 s | 4.4–12.5 s observed (EN/HI/Hinglish, Qwen 3 8B) |
 
 Targets are engineering goals, not claimed results. Always report digital-PDF and scanned-OCR performance separately.

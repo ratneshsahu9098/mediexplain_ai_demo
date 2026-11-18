@@ -30,8 +30,8 @@ all through the web UI.
 ### Phase 3 — Advanced major project (planned)
 
 - [ ] Medical knowledge base (MedlinePlus / NIH / NHS / WHO)
-- [ ] Embeddings + Qdrant retrieval
-- [ ] RAG answers with source citations
+- [x] Embeddings + Qdrant retrieval (delivered in Phase 6)
+- [x] RAG answers with source citations (delivered in Phase 6)
 - [ ] Multi-report comparison
 - [ ] PDF export with disclaimer
 - [ ] Local/cloud AI switching in UI
@@ -59,12 +59,33 @@ all through the web UI.
 - [x] Frontend language selector + "Explain with AI" for medicines
 - [x] No-dosing enforcement in prompts, templates and tests
 
-### Phase 6 — RAG-based healthcare chatbot (next)
+### Phase 6 — RAG-based healthcare chatbot (complete)
 
-- [ ] Document chunking and sentence-transformer embeddings
-- [ ] Qdrant collection and semantic search
-- [ ] Retrieval-augmented answers with citations
-- [ ] Report and medicine knowledge retrieval
+- [x] Document chunking for report results and medicine reference sections
+- [x] Multilingual Sentence Transformers embeddings (384-d, Hindi/English/Hinglish)
+- [x] Qdrant `medical_reports` and `verified_medicines` collections
+- [x] Idempotent indexing with deterministic point ids and content hashes
+- [x] User-scoped retrieval filter + ownership check before indexing/searching
+- [x] Retrieval-augmented answers with `[R1]` / `[M1]` citations and page numbers
+- [x] Report chat and medicine chat panels that auto-index the selected source
+- [x] Safety refusals before retrieval; evidence-only fallback when the LLM is offline
+- [x] Clear `503` when Qdrant or the embedding model is unavailable
+- [x] Backend RAG tests (chunking, privacy, safety, citations, fallback)
+
+**Live verification (Phase 6 checklist 9/9):** PostgreSQL and Qdrant start, the
+backend starts, the embedding model downloads (384-d), the synthetic CBC report is
+indexed (9 chunks), English/Hindi/Hinglish answers cite the correct hemoglobin
+value and page, the medicine RAG answer cites its catalogue source, and a second
+user receives `404` for the first user's report.
+
+### Phase 7 — Health records & analytics dashboard (next)
+
+- [ ] Medical report history with filters
+- [ ] Compare reports across dates
+- [ ] Laboratory trend charts
+- [ ] Medicine history
+- [ ] Health information summary
+- [ ] Downloadable report summaries
 
 ## 10-week schedule
 
@@ -105,8 +126,9 @@ all through the web UI.
 ### AI
 - [x] Ollama/Qwen provider + fallback
 - [x] Explanation generation
-- [ ] RAG knowledge base
+- [x] RAG knowledge base (Qdrant, two collections, user-scoped retrieval)
 - [x] Report chatbot (grounded, safety refusals, offline fallback)
+- [x] Retrieval-augmented report + medicine chat with citations
 
 ### Medicines
 - [x] Seed dataset auto-load on startup
@@ -122,6 +144,7 @@ all through the web UI.
 ### Testing
 - [x] Extraction and analysis unit tests
 - [x] End-to-end API flow test
+- [x] RAG tests: chunking, user filter, safety refusal, citations, fallback, 503
 - [ ] Measured accuracy on verified dataset
 - [ ] Privacy and authorization review
 

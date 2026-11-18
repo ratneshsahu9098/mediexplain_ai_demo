@@ -370,6 +370,139 @@ provider name. `model` is the concrete model label or `template`. Each source
 has `kind: "curated" | "label"`; label sources appear only after
 `POST /api/medicines/{id}/verify` has cached an openFDA record.
 
+## RAG chatbot (Phase 6)
+
+The retrieval layer keeps two Qdrant collections:
+
+| Collection | Scope | Filter |
+|------------|-------|--------|
+| `medical_reports` | Private, one point set per indexed report | Always `kind=report` **and** `user_id`; optionally `report_id` |
+| `verified_medicines` | Shared medicine catalogue | `kind=medicine`; optionally `medicine_id` |
+
+Embeddings are generated locally with
+`sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (384 dimensions).
+The first request loads the model and may take a minute; after that, indexing and
+retrieval are fast. If Qdrant or the model is unavailable the endpoints return
+`503`.
+
+### `POST /api/v1/rag/index-report/{id}`
+
+Indexes the extracted results of one **owned** report. Each result becomes a
+chunk carrying the value, unit, the report's own reference range, status, page
+and `user_id`. Indexing is idempotent: unchanged content is skipped.
+
+```json
+{
+  "id": 1,
+  "kind": "report",
+  "collection": "medical_reports",
+  "chunks": 9,
+  "skipped": false,
+  "message": "Report indexed."
+}
+```
+
+`?force=true` re-embeds even when the content hash matches.
+`400` if the report is not completed or has no results; `404` if it is not yours.
+
+### `POST /api/v1/rag/index-medicine/{id}`
+
+Splits the stored medicine reference into overview, uses, precautions, side
+effects, prescription-reading and label-excerpt chunks. Curated entries may be
+indexed even before label verification; the payload then records
+`verified: false` and the prompt labels it "curated summary, not
+label-confirmed".
+
+```json
+{
+  "id": 7,
+  "kind": "medicine",
+  "collection": "verified_medicines",
+  "chunks": 5,
+  "skipped": false,
+  "message": "Medicine indexed."
+}
+```
+
+### `POST /api/v1/rag/chat`
+
+Retrieves the most similar chunks from the selected source(s), then asks the
+configured LLM to answer **only** from that evidence. Every answer carries the
+references (`R1`, `R2` for reports; `M1`, `M2` for medicines) and the UI shows
+the matching passages.
+
+Request:
+
+```json
+{
+  "message": "What was my hemoglobin result?",
+  "language": "en",
+  "report_id": 1,
+  "medicine_id": null,
+  "history": [
+    { "role": "user", "content": "Which results are out of range?" },
+    { "role": "assistant", "content": "Hemoglobin is below the printed range..." }
+  ]
+}
+```
+
+At least one of `report_id` or `medicine_id` is required (`422` otherwise).
+`history` is optional, limited to 10 turns, and is used only as conversational
+context — never as evidence. Languages: `en`, `hi`, `hinglish`.
+
+```json
+{
+  "language": "en",
+  "answer": "Your hemoglobin result was 11.2 g/dL [R1], below the report's reference range of 13.0 - 17.0 g/dL [R1]...",
+  "provider": "ollama",
+  "model": "qwen3:8b",
+  "sources": [
+    {
+      "ref": "R1",
+      "kind": "report",
+      "title": "Hemoglobin",
+      "snippet": "Result: Hemoglobin\nValue: 11.2 g/dL\nReference range: 13.0 - 17.0 g/dL\nStatus: LOW\nPage: 1",
+      "page": 1,
+      "score": 0.8031,
+      "report_id": 1,
+      "medicine_id": null,
+      "url": ""
+    }
+  ],
+  "used_report_id": 1,
+  "used_medicine_id": null,
+  "disclaimer": "Retrieval-augmented educational information, not verified medical advice..."
+}
+```
+
+- `provider` is `template` when the deterministic evidence fallback answered,
+  otherwise the provider name (`ollama`, `openrouter`, ...).
+- `model` is the concrete model label or `template`.
+- `sources[].score` is the cosine similarity of the retrieved chunk.
+- Report sources include the original `page`; medicine sources may include a
+  `url` to the stored reference.
+- If nothing passes `RAG_MIN_SCORE`, the answer says that no matching reference
+  was found instead of guessing.
+
+The endpoint is stateless: the client sends the recent turns it wants the model
+to see. Report-scoped persistent history remains available through
+`/api/reports/{id}/chat`.
+
+Safety is enforced before retrieval: questions asking for a dose, a diagnosis, a
+treatment choice, or "which medicine should I take" are refused with a localised
+template answer (`provider: "template"`, empty `sources`). Explaining what a
+medicine is used for remains allowed.
+
+### Privacy guarantees
+
+- Report indexing first loads the report with `WHERE id = ? AND user_id = ?`;
+  another user's id returns `404` before any embedding happens.
+- Retrieval for reports always includes `user_id` in the Qdrant filter, so
+  cross-user leakage is not possible even if an id is guessed.
+- Report text is embedded and stored locally; only the configured LLM provider
+  sees the retrieved passages, and hosted providers stay behind
+  `ALLOW_EXTERNAL_AI`.
+
 ## Error format
 
 ```json

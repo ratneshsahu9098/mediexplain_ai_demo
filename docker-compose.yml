@@ -1,11 +1,10 @@
 # Local development infrastructure for MediExplain AI.
 #
-# Start the database:
-#   docker compose up -d postgres
+# Start both services required by the backend:
+#   docker compose up -d postgres qdrant
 #
-# Postgres is required by the backend. Qdrant is optional and only needed once
-# the RAG knowledge base is implemented, so it is behind the "rag" profile:
-#   docker compose --profile rag up -d
+# Postgres stores users, reports and medicine records. Qdrant stores the Phase 6
+# RAG vectors for medical reports and verified medicine references.
 #
 # Credentials here are development-only. Override them with environment
 # variables or a root-level .env file for anything shared.
@@ -29,15 +28,14 @@ services:
       timeout: 5s
       retries: 12
 
-  # Reserved for the Phase 3 RAG knowledge base. Nothing uses it yet.
+  # Vector database for the Phase 6 RAG knowledge base.
   qdrant:
     image: qdrant/qdrant:latest
     container_name: mediexplain-qdrant
     restart: unless-stopped
-    profiles: ["rag"]
     ports:
-      - "6333:6333"  # REST
-      - "6334:6334"  # gRPC
+      - "${QDRANT_HTTP_PORT:-6333}:6333"  # REST / dashboard
+      - "${QDRANT_GRPC_PORT:-6334}:6334"  # gRPC
     volumes:
       - qdrant_data:/qdrant/storage
 

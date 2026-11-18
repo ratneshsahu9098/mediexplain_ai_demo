@@ -55,9 +55,19 @@ class Settings(BaseSettings):
     cloud_llm_api_key: str = ""
     cloud_llm_model: str = "gemini-2.0-flash"
 
-    # Qdrant is reserved for the Phase 3 RAG knowledge base.
+    # Qdrant vector database for retrieval-augmented answers (Phase 6).
     qdrant_url: str = "http://localhost:6333"
     qdrant_api_key: str = ""
+    rag_enabled: bool = True
+    rag_embedding_model: str = (
+        "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+    )
+    rag_embedding_device: str = "cpu"
+    rag_reports_collection: str = "medical_reports"
+    rag_medicines_collection: str = "verified_medicines"
+    rag_top_k: int = 6
+    rag_min_score: float = 0.12
+    rag_index_batch_size: int = 32
 
     # --- Medicine intelligence engine (Phase 4) ---
     medicine_autoload_seed: bool = True

@@ -9,8 +9,9 @@
 | Processing | PyMuPDF, pdfplumber, Tesseract | Text, tables, OCR |
 | Analysis | Python (deterministic) | Value/range comparison, flags |
 | Medicines | Python + seed JSON + openFDA/RxNorm | Reference lookup, OCR matching, verification |
-| AI | Ollama + Qwen / OpenRouter / hosted LLM | Explanations, chat |
-| Storage | PostgreSQL + Qdrant (RAG, Phase 3) | Metadata, reports, knowledge |
+| Retrieval | Sentence Transformers + Qdrant | Chunking, embeddings, user-scoped similarity search |
+| AI | Ollama + Qwen / OpenRouter / hosted LLM | Explanations, chat, grounded generation |
+| Storage | PostgreSQL + Qdrant | Metadata, reports, knowledge vectors |
 
 ## 2. Upload → analysis flow
 
@@ -183,8 +184,56 @@ Design decisions:
 - Medicine AI explanations are generated on demand and are not persisted: the
   response carries the model label, source references and disclaimer, and the
   stored catalogue row remains the source of truth.
-- Report chat is report-scoped. Medicine-grounded chat is planned with its own
-  table in Phase 6 rather than mixing medicine history into report transcripts.
+- Report chat is report-scoped. Medicine-grounded chat uses the stateless RAG
+  endpoint rather than mixing medicine history into report transcripts.
+
+## 4b. RAG retrieval design (Phase 6)
+
+```mermaid
+flowchart LR
+    Q[User question] --> S{Safety check}
+    S -->|dose / diagnosis / treatment| R[Refusal template]
+    S -->|allowed| I[Index selected source if needed]
+    I --> E[Embed query<br/>multilingual MiniLM]
+    E --> V[(Qdrant)]
+    V -->|medical_reports<br/>filter: user_id + report_id| C[Top-k chunks]
+    V -->|verified_medicines<br/>filter: medicine_id| C
+    C --> P[Prompt: evidence only<br/>cite R1 / M1]
+    P --> L[Ollama / hosted provider]
+    L --> A[Answer + source list]
+    C -->|provider offline| F[Deterministic evidence fallback]
+    F --> A
+```
+
+Two collections keep private and shared knowledge apart:
+
+- `medical_reports` — one point per extracted result plus one report summary.
+  Payload includes `user_id`, `report_id`, `result_id`, `test_name`, `page`,
+  value and reference range. **Every** retrieval filter includes `user_id`, and
+  the route loads the report with `id + user_id` before indexing, so ownership is
+  enforced twice.
+- `verified_medicines` — shared chunks for overview, uses, precautions, side
+  effects, prescription-reading notes and any cached openFDA excerpt. Payload
+  records `verified`, `source_name` and URLs so the answer can distinguish a
+  curated summary from label-confirmed text.
+
+Design choices:
+
+- Chunks are small and self-contained so a citation can point to one result and
+  one page. Long text is split on line/sentence boundaries with overlap.
+- Point ids are deterministic UUIDv5 values, and the content hash of every chunk
+  set is stored in the payload. Re-indexing unchanged content is a cheap no-op.
+- The embedding model (`paraphrase-multilingual-MiniLM-L12-v2`, 384-d) is loaded
+  lazily on the first RAG request, so startup and non-RAG tests stay fast.
+- Retrieval scores are cosine similarities; chunks below `RAG_MIN_SCORE` are
+  discarded. If none remain, the assistant says it found no matching reference.
+- Generation is stateless: the client may send the last 10 turns as context, but
+  evidence still comes only from the retrieved chunks.
+- When the provider is unreachable, the answer is assembled from the retrieved
+  chunks themselves (`provider=template`), so the feature degrades to citations
+  instead of failing.
+- Qdrant or model unavailability returns HTTP 503 with a message telling the
+  operator to start Qdrant. The rest of the application keeps working.
 
 ## 5. Error handling
 
@@ -199,10 +248,14 @@ Design decisions:
 | openFDA/RxNorm unreachable | Curated summary returned, `verification.status=unavailable`, HTTP 200 |
 | Unreadable medicine photo | HTTP 422 with a "take a sharper photo" message |
 | Tesseract missing for medicine photo | HTTP 503 with a "type the name instead" message |
+| Qdrant unreachable or embedding model unavailable | HTTP 503 with a "start Qdrant" message; other features unaffected |
+| No chunk passes the similarity threshold | HTTP 200, explicit "no matching reference" answer |
+| RAG model unreachable | Evidence-only fallback answer, `provider=template` |
 
 ## 6. Deployment
 
-Development: React dev server + uvicorn + PostgreSQL (Docker) + local Ollama.
-Qdrant runs alongside PostgreSQL via the optional Compose profile once RAG work starts.
+Development: React dev server + uvicorn + PostgreSQL (Docker) + Qdrant (Docker) + local Ollama.
+Qdrant runs alongside PostgreSQL from the default Compose file:
+`docker compose up -d postgres qdrant`.
 
 Production-style: static frontend host, containerised API, PostgreSQL, private object storage, hosted or dedicated-GPU inference. Never expose a development Ollama endpoint publicly.

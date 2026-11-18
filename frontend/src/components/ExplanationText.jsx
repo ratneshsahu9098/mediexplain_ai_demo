@@ -2,6 +2,22 @@
  * Minimal renderer for the sectioned explanation text produced by the backend.
  * It intentionally avoids raw HTML / dangerouslySetInnerHTML.
  */
+
+function InlineText({ text }) {
+  // Render **bold** spans without interpreting any other markup.
+  const parts = text.split(/(\*\*[^*]+\*\*)/g)
+  return parts.map((part, index) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={index} className="font-semibold text-slate-900">
+          {part.slice(2, -2)}
+        </strong>
+      )
+    }
+    return <span key={index}>{part}</span>
+  })
+}
+
 export default function ExplanationText({ text }) {
   if (!text) return null
 
@@ -21,18 +37,24 @@ export default function ExplanationText({ text }) {
           )
         }
 
-        if (trimmed.startsWith('- ')) {
+        if (/^[-*•]\s+/.test(trimmed)) {
           return (
             <p key={index} className="flex gap-2 pl-1">
               <span aria-hidden="true" className="text-medical-600">
                 •
               </span>
-              <span>{trimmed.slice(2)}</span>
+              <span>
+                <InlineText text={trimmed.replace(/^[-*•]\s+/, '')} />
+              </span>
             </p>
           )
         }
 
-        return <p key={index}>{trimmed}</p>
+        return (
+          <p key={index}>
+            <InlineText text={trimmed} />
+          </p>
+        )
       })}
     </div>
   )

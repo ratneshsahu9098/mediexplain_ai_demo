@@ -49,7 +49,7 @@ AI explanation engine (local Ollama + Qwen, OpenRouter or hosted LLM)
 Dashboard · history · comparison · PDF export
         │
         ▼
-Report-grounded chatbot (RAG + citations in Phase 3)
+Report-grounded chatbot with RAG retrieval + source citations
 ```
 
 ## Feature status
@@ -64,14 +64,15 @@ Report-grounded chatbot (RAG + citations in Phase 3)
 | 6 | Analysis engine (range flags, units, critical flags) | ✅ Implemented |
 | 7 | AI explanation engine (Ollama/Qwen + offline fallback) | ✅ Implemented |
 | 8 | AI chatbot (report-grounded, safety refusals, offline fallback) | ✅ Implemented |
-| 9 | Medical knowledge base (RAG) | ⏳ Planned (Phase 3) |
+| 9 | Medical knowledge base (RAG + Qdrant + citations) | ✅ Implemented |
 | 10 | Report history | ✅ Implemented |
 | 11 | Report comparison | ⏳ Planned |
 | 12 | Manual correction of extracted values | ✅ Implemented |
 | 13 | Medicine intelligence (search, photo scan, label verify) | ✅ Implemented |
 | 14 | CSV catalogue import (source required, no dosing) | ✅ Implemented |
 | 15 | Medicine AI explanation (catalogue-grounded, EN/HI/Hinglish) | ✅ Implemented |
-| 16 | Export & sharing (PDF) | ⏳ Planned |
+| 16 | RAG medicine chat (retrieved reference + citations) | ✅ Implemented |
+| 17 | Export & sharing (PDF) | ⏳ Planned |
 
 Legend: ✅ working code + tests · 🚧 under construction · ⏳ planned.
 
@@ -94,13 +95,16 @@ flowchart LR
     LLM --> OLL[Ollama + Qwen]
     LLM --> OR[OpenRouter]
     LLM --> CLOUD[Cloud LLM API]
-    CHAT[RAG chatbot - planned] --> VEC[(Qdrant)]
+    API --> RAG[RAG service]
+    RAG --> EMB[Sentence Transformers]
+    RAG --> VEC[(Qdrant)]
+    RAG --> LLM
     API --> MED[Medicine engine]
     MED --> SEED[(Curated seed set)]
     MED --> FDA[openFDA + RxNorm]
 ```
 
-Six layers: **frontend → API → processing → analysis → AI → storage**. The AI provider is pluggable, so the app works with a local model or a hosted API without changing business logic.
+Seven layers: **frontend → API → processing → analysis → retrieval → AI → storage**. The AI provider is pluggable, so the app works with a local model or a hosted API without changing business logic. Retrieval keeps report data in a private per-user collection and medicine references in a shared curated collection.
 
 ## Technology stack
 
@@ -113,7 +117,7 @@ Six layers: **frontend → API → processing → analysis → AI → storage**.
 | OCR | Tesseract (`pytesseract`) |
 | AI inference | Ollama + Qwen (local), OpenRouter or other hosted LLM |
 | Medicine data | Curated seed set + openFDA drug labels + RxNorm |
-| Embeddings / RAG | Sentence Transformers, Qdrant (Phase 3) |
+| Embeddings / RAG | Sentence Transformers (`paraphrase-multilingual-MiniLM-L12-v2`, 384-d), Qdrant |
 | Auth | JWT + bcrypt |
 | Deployment | Docker / Docker Compose |
 
@@ -133,7 +137,7 @@ MediExplain/
 ├── data/                     # Runtime data (git-ignored)
 │   ├── uploads/              # Private uploaded reports
 │   └── processed/            # Optional processed artifacts
-├── docker-compose.yml        # PostgreSQL (+ optional Qdrant for Phase 3)
+├── docker-compose.yml        # PostgreSQL + Qdrant (report and medicine vectors)
 ├── samples/                  # Synthetic reports for demos and tests
 ├── scripts/                  # Sample-report generator
 ├── docs/                     # Architecture, API, safety notes
@@ -143,17 +147,24 @@ MediExplain/
 
 ## Quick start
 
-### 1. Database (PostgreSQL)
+### 1. Database and vector store
 
 Docker Desktop must be running. From the repository root:
 
 ```powershell
-docker compose up -d postgres
+docker compose up -d postgres qdrant
 ```
 
-This starts PostgreSQL 16 on `localhost:5432` with the development credentials
+This starts PostgreSQL 16 on `localhost:5432` and Qdrant on `localhost:6333`
+(dashboard: <http://localhost:6333/dashboard>) with the development credentials
 from `.env.example`. The API applies Alembic migrations automatically on
 startup, or you can run them manually with `alembic upgrade head`.
+
+The first RAG request downloads the embedding model
+`sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (~470 MB) into the
+Hugging Face cache; after that, embeddings run locally. Without internet access
+the first download fails and RAG endpoints return `503` while the rest of the app
+keeps working.
 
 ### 2. Backend
 
@@ -264,8 +275,11 @@ remove them before any public deployment.
 | `GET` | `/api/medicines/{id}` | Uses, precautions, side effects, sources |
 | `POST` | `/api/medicines/{id}/verify` | Verify against openFDA + RxNorm |
 | `POST` | `/api/medicines/{id}/explain` | Catalogue-grounded AI explanation |
+| `POST` | `/api/v1/rag/index-report/{id}` | Index one owned report into Qdrant |
+| `POST` | `/api/v1/rag/index-medicine/{id}` | Index one medicine reference |
+| `POST` | `/api/v1/rag/chat` | Retrieval-augmented chat with cited sources |
 
-All `/api/reports*` and `/api/medicines*` endpoints require `Authorization: Bearer <token>` and enforce per-user ownership where applicable.
+All `/api/reports*`, `/api/medicines*` and `/api/v1/rag*` endpoints require `Authorization: Bearer <token>` and enforce per-user ownership where applicable.
 
 ## Safety and privacy
 
@@ -275,6 +289,8 @@ All `/api/reports*` and `/api/medicines*` endpoints require `Authorization: Bear
 - The deterministic analysis layer, not the LLM, decides LOW/HIGH/NORMAL. The LLM only explains.
 - The LLM is instructed to never invent values, never diagnose, never prescribe, and to surface uncertainty.
 - Medicine explanations are grounded only in the stored catalogue row; there is no dosing field and the prompt forbids a dose, frequency or schedule.
+- RAG retrieval applies a `user_id` filter to every report search, and ownership is re-checked in the backend before indexing or answering. Report vectors live in a separate `medical_reports` collection from the shared `verified_medicines` collection.
+- RAG answers may only cite retrieved evidence, must mark curated vs label-verified medicine text, and refuse dosing, diagnosis and treatment requests before retrieval.
 - Hosted LLM providers stay disabled (`ALLOW_EXTERNAL_AI=false`) until explicit consent exists for sending health text off the machine.
 - Original laboratory values, units and reference ranges are preserved verbatim.
 - A critical-value flag uses a configurable threshold table that **must be clinically validated** before any real deployment.
@@ -285,11 +301,15 @@ For an India deployment, review the DPDP framework and applicable medical-device
 
 **Phase 1 — MVP (complete):** upload PDF → extract CBC values → reference ranges → HIGH/LOW flags → simple explanations.
 
-**Phase 2 — Intelligent app (complete):** OCR for scans, Qwen explanations (EN/HI/Hinglish), report chat, manual correction, history.
+**Phase 2 — Intelligent app (complete):** OCR for scans, report chat, manual correction, history, EN/HI/Hinglish output.
 
-**Phase 3 — Medicine intelligence (complete):** curated + openFDA/RxNorm medicine catalogue, photo scan, catalogue-grounded explanations.
+**Phase 4 — Medicine intelligence (complete):** curated + openFDA/RxNorm medicine catalogue, photo scan, catalogue-grounded explanations.
 
-**Phase 4 — RAG chatbot (next):** Qdrant knowledge base, semantic retrieval, source-grounded answers, multi-report comparison.
+**Phase 5 — AI explanation engine (complete):** local/hosted provider abstraction, persisted explanations, safety refusals, deterministic fallback.
+
+**Phase 6 — RAG chatbot (complete):** two Qdrant collections (`medical_reports`, `verified_medicines`), multilingual sentence-transformer embeddings, user-scoped retrieval, cited answers and source panels in report and medicine chat.
+
+**Phase 7 — Health records & analytics dashboard (next):** report history, cross-date comparison, laboratory trend charts, medicine history and downloadable summaries.
 
 See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the 10-week plan and task tracker.
 

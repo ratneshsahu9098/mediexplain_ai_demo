@@ -18,6 +18,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import Disclaimer from '../components/Disclaimer.jsx'
 import ExplanationText from '../components/ExplanationText.jsx'
+import MedicineChat from '../components/MedicineChat.jsx'
 import Spinner from '../components/Spinner.jsx'
 import { api } from '../services/api.js'
 
@@ -223,7 +224,7 @@ export default function Medicines() {
     <div className="space-y-6">
       <div>
         <p className="text-xs font-semibold uppercase tracking-wider text-medical-700">
-          Phase 5 · Medicine AI
+          Phase 5–6 · Medicine AI · RAG chat
         </p>
         <h1 className="mt-1 flex items-center gap-2 text-2xl font-bold tracking-tight text-slate-900">
           <Pill size={24} className="text-medical-600" aria-hidden="true" />
@@ -655,6 +656,14 @@ export default function Medicines() {
           )}
         </section>
       </div>
+
+      {selected ? (
+        <MedicineChat
+          medicine={selected}
+          language={explainLanguage}
+          onLanguageChange={setExplainLanguage}
+        />
+      ) : null}
 
       <Disclaimer />
     </div>
