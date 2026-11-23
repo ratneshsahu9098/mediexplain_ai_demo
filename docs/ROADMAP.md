@@ -78,7 +78,7 @@ indexed (9 chunks), English/Hindi/Hinglish answers cite the correct hemoglobin
 value and page, the medicine RAG answer cites its catalogue source, and a second
 user receives `404` for the first user's report.
 
-### Phase 7 — Quick Medicine Delivery (7A complete; 7B–7F next)
+### Phase 7 — Quick Medicine Delivery (7A-7C complete; 7C+ and 7D–7F next)
 
 - [x] 7A Delivery models, relationships and Alembic migration
 - [x] 7A Account roles (`customer`, `pharmacy`, `rider`, `admin`) and pharmacy scoping
@@ -86,11 +86,26 @@ user receives `404` for the first user's report.
 - [x] 7A Simulated Bhopal pharmacies, inventory and demo staff seed data
 - [x] 7A Pharmacy listing API with explicit simulated-data disclaimer
 - [x] 7A Role-gated pharmacy profile endpoint
-- [ ] 7B Medicine catalogue search, inventory and availability
-- [ ] 7C Cart, addresses, prescription upload, checkout and safe stock reservation
+- [x] 7B Medicine catalogue search by generic name, brand, alias, strength and form
+- [x] 7B Per-pharmacy availability with simulated stock, price, distance and ETA
+- [x] 7B Role-scoped inventory stock and price updates
+- [x] 7B All-medicine pharmacy matching foundation
+- [x] 7C Saved delivery addresses with default selection
+- [x] 7C Demo checkout with transactional stock reservation and demo payment row
+- [x] 7C Order history, status trail and customer cancellation with stock release
+- [x] 7C Delivery and order UI (`/app/delivery`) with 60-minute eligibility
+- [ ] 7C+ Prescription upload and short-lived download links
 - [ ] 7D Pharmacy dashboard, accept/reject and separate pharmacist review
 - [ ] 7E Rider assignment, pickup/delivery status and customer timeline
 - [ ] 7F Notifications, analytics, end-to-end tests and admin view
+
+### Phase 7 companion — Nearest specialist doctor directory
+
+- [x] Simulated `doctors` table, migration and idempotent seed (14 doctors, 12 specialties)
+- [x] Search, specialty/postal filters and fee/experience/name sorting
+- [x] Straight-line distance and prototype travel estimate from browser or demo-area location
+- [x] Doctor directory UI (`/app/doctors`) with simulated-data warning
+- [ ] Appointment requests and time slots (out of scope for the prototype)
 
 ### Phase 8 — Health records & analytics dashboard (deferred)
 

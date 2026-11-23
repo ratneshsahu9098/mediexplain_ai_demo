@@ -92,6 +92,7 @@ All settings come from environment variables / `.env` (see `../.env.example`).
 | `DELIVERY_MAX_RADIUS_KM` | `5.0` | Prototype pharmacy matching radius |
 | `DELIVERY_DEFAULT_PREP_MINUTES` | `15` | Fallback preparation estimate |
 | `DELIVERY_DEFAULT_DELIVERY_FEE` | `25.0` | Demo delivery fee |
+| `DOCTOR_AUTOLOAD_SEED` | `true` | Load the simulated specialist doctor directory on startup |
 | `QDRANT_URL` | `http://localhost:6333` | Qdrant REST endpoint |
 | `QDRANT_API_KEY` | empty | Qdrant API key (not needed locally) |
 | `RAG_ENABLED` | `true` | Enable RAG endpoints and retrieval |
@@ -176,6 +177,21 @@ Unit conversion is applied only when the value unit and reference-range unit dif
 | `POST` | `/api/v1/rag/chat` | RAG answer with `sources[]` and citations |
 | `GET` | `/api/v1/delivery/pharmacies` | List simulated pharmacies (`?active_only=false` for all) |
 | `GET` | `/api/v1/delivery/pharmacies/{id}` | One simulated pharmacy |
+| `GET` | `/api/v1/delivery/catalog` | Search catalogue with simulated stock summaries |
+| `GET` | `/api/v1/delivery/catalog/{id}` | One catalogue medicine with stock summary |
+| `GET` | `/api/v1/delivery/availability/{id}` | Stock, price, distance and ETA by pharmacy |
+| `GET` | `/api/v1/delivery/pharmacies/{id}/inventory` | Pharmacy inventory rows |
+| `PUT` | `/api/v1/delivery/pharmacies/{id}/inventory/{medicine_id}` | Update own stock/price (pharmacy/admin) |
+| `POST` | `/api/v1/delivery/matching` | Pharmacies matching every requested medicine |
+| `GET` | `/api/v1/delivery/addresses` | List your saved demo addresses |
+| `POST` | `/api/v1/delivery/addresses` | Save one demo delivery address |
+| `POST` | `/api/v1/delivery/orders` | Place a demo order and reserve stock |
+| `GET` | `/api/v1/delivery/orders` | List your demo orders |
+| `GET` | `/api/v1/delivery/orders/{id}` | One owned order with status history |
+| `POST` | `/api/v1/delivery/orders/{id}/cancel` | Cancel an order and release stock |
+| `GET` | `/api/v1/doctors` | Simulated specialists, nearest first when located |
+| `GET` | `/api/v1/doctors/specialties` | Specialties with doctor counts |
+| `GET` | `/api/v1/doctors/{id}` | One simulated specialist |
 | `GET` | `/api/v1/pharmacy/profile` | Linked pharmacy profile (pharmacy role only) |
 
 ### Example: register, upload and explain
@@ -285,17 +301,21 @@ The suite covers:
 - Hosted-provider consent gate (`tests/test_providers.py`)
 - RAG chunking, user-filter privacy, safety refusal, citations and fallback (`tests/test_rag.py`)
 - Delivery seed idempotency, model relationships, role enforcement and state transitions (`tests/test_delivery_foundation.py`)
+- Delivery catalogue search, availability, role-scoped inventory updates and matching (`tests/test_delivery_catalog.py`)
+- Demo checkout: addresses, owner scoping, stock reservation/release, prescription review and validation (`tests/test_delivery_checkout.py`)
+- Doctor seed idempotency, specialty/search/postal filters, distance sorting and detail (`tests/test_doctors.py`)
 
-The full suite is **151 tests**. AI calls are mocked/disabled in tests, so no
+The full suite is **172 tests**. AI calls are mocked/disabled in tests, so no
 Ollama or Qdrant instance is required, and the OCR tests skip automatically when
 Tesseract is not installed.
 
-## Delivery foundation (Phase 7A)
+## Delivery demo checkout (Phase 7C) and doctor directory
 
 The delivery module lives in `app/modules/delivery/` (models, schemas, service,
-router, `status_machine.py`) with the pharmacy role gate in
-`app/modules/pharmacy/`. Its tables are imported from `app/models/__init__.py`
-so Alembic autogenerate and the SQLite test schema see them.
+catalogue service, routers, matching and `status_machine.py`) with the pharmacy
+role gate in `app/modules/pharmacy/`. Its tables are imported from
+`app/models/__init__.py` so Alembic autogenerate and the SQLite test schema see
+them.
 
 `users` adds `role` (`customer`, `pharmacy`, `rider`, `admin`), `phone` and a
 nullable `pharmacy_id` for pharmacy staff. `pharmacy_inventory` references the
@@ -318,6 +338,38 @@ Every pharmacy and inventory row carries `is_simulated=true`, and the API return
 a simulated-data disclaimer. Demo passwords are for local demonstration only;
 set `DELIVERY_SEED_DEMO_ACCOUNTS=false` outside a demo. See
 [`../docs/DELIVERY.md`](../docs/DELIVERY.md) for the tables, roles and demo logins.
+
+Phase 7B adds catalogue search over the shared medicine table, per-pharmacy
+availability with stock and price, straight-line distance and a simulated ETA,
+all-medicine pharmacy matching, and role-scoped inventory updates. Pharmacy staff
+can only update their linked pharmacy; administrators may update any pharmacy.
+
+Phase 7C (`app/modules/delivery/order_service.py` and `checkout_router.py`) adds
+saved addresses and a demo checkout. `create_order()` reserves every selected
+inventory row in the same transaction that creates the order, writes the order
+items, a `provider=demo` payment row and the first `order_status_history` entry,
+then commits. An order starts `PENDING`, or `PRESCRIPTION_REVIEW` when any line
+needs a prescription (this prototype does not upload a prescription). Cancelling
+releases the reserved units, marks the demo payment `CANCELLED` and records the
+transition through the state machine. Orders are owner-scoped: another account
+gets `404`.
+
+## Specialist doctor directory
+
+`app/modules/doctors/` adds a standalone `doctors` table (migration
+`c4b8f1a2d9e3`), filtering/search, straight-line distance and a prototype travel
+estimate. `data/doctors/seed.json` holds 14 clearly simulated Bhopal specialists
+across 12 specialties; `services/doctors/seed.py` loads them idempotently on
+startup when `DOCTOR_AUTOLOAD_SEED=true`, or manually:
+
+```powershell
+cd ..
+backend\.venv\Scripts\python.exe scripts\seed_doctors.py --replace
+```
+
+Every row carries `is_simulated=true` and every response includes a disclaimer.
+The directory is informational only: it does not book appointments, contact real
+clinics or give medical advice. See [`../docs/DOCTORS.md`](../docs/DOCTORS.md).
 
 ## RAG chatbot (Phase 6)
 

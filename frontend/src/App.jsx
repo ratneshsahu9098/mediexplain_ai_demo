@@ -3,6 +3,8 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 import AppLayout from './layouts/AppLayout.jsx'
 import Dashboard from './pages/Dashboard.jsx'
+import Delivery from './pages/Delivery.jsx'
+import Doctors from './pages/Doctors.jsx'
 import Landing from './pages/Landing.jsx'
 import Login from './pages/Login.jsx'
 import Medicines from './pages/Medicines.jsx'
@@ -29,6 +31,8 @@ export default function App() {
         <Route index element={<Dashboard />} />
         <Route path="upload" element={<Upload />} />
         <Route path="medicines" element={<Medicines />} />
+        <Route path="delivery" element={<Delivery />} />
+        <Route path="doctors" element={<Doctors />} />
         <Route path="reports/:reportId" element={<Report />} />
       </Route>
 

@@ -10,7 +10,8 @@
 | Analysis | Python (deterministic) | Value/range comparison, flags |
 | Medicines | Python + seed JSON + openFDA/RxNorm | Reference lookup, OCR matching, verification |
 | Retrieval | Sentence Transformers + Qdrant | Chunking, embeddings, user-scoped similarity search |
-| Delivery | FastAPI module + PostgreSQL | Pharmacies, inventory, prescriptions, orders, state machine |
+| Delivery | FastAPI module + PostgreSQL | Pharmacies, inventory, demo checkout, orders, state machine |
+| Doctors | FastAPI module + PostgreSQL | Simulated specialist directory with distance sorting |
 | AI | Ollama + Qwen / OpenRouter / hosted LLM | Explanations, chat, grounded generation |
 | Storage | PostgreSQL + Qdrant | Metadata, reports, knowledge vectors |
 
@@ -236,7 +237,7 @@ Design choices:
 - Qdrant or model unavailability returns HTTP 503 with a message telling the
   operator to start Qdrant. The rest of the application keeps working.
 
-## 4c. Delivery foundation (Phase 7A)
+## 4c. Delivery foundation (Phases 7A-7C)
 
 The delivery module is intentionally separate from report analysis and RAG. It
 shares `users` for authentication and `medicines` for the catalogue, but owns its
@@ -269,10 +270,22 @@ erDiagram
 - **The catalogue is not duplicated.** `pharmacy_inventory` stores the sellable
   SKU (brand, strength, formulation, price, prescription flag) and references
   `medicines.id` for the shared educational reference text.
+- **Availability is derived, not stored.** Phase 7B joins the shared catalogue to
+  inventory rows, excludes inactive pharmacies and unavailable/zero-available
+  stock, and returns one offer per SKU. Matching selects the cheapest in-stock
+  SKU per requested medicine and only keeps pharmacies that have all of them.
+  Distance is straight-line Haversine and the ETA is an explicitly simulated
+  estimate.
 - **Stock has two numbers.** `stock_quantity` is physical stock and
   `reserved_quantity` is promised stock. Check constraints prevent negative counts
-  or over-reservation; Phase 7C reserves inside the order-confirmation
-  transaction.
+  or over-reservation. Phase 7C reserves inside the order-confirmation
+  transaction with a `SELECT ... FOR UPDATE` lock on the inventory row, so two
+  customers cannot claim the same final unit.
+- **Checkout is atomic.** `order_service.create_order()` resolves the address,
+  loads every chosen inventory row, computes subtotal + demo delivery fee, writes
+  the order, items, demo payment and first status-history row, then commits. Any
+  failure rolls the whole transaction back. Cancelling releases the reserved
+  units and marks the demo payment `CANCELLED`.
 - **Roles gate the dashboards.** `users.role` is `customer`, `pharmacy`, `rider`
   or `admin`; pharmacy staff also carry `users.pharmacy_id`. Route dependencies
   check the role before any service logic runs, and later phases also check that
@@ -293,6 +306,40 @@ Simulated seed data comes from `backend/data/delivery/seed.json` and is loaded b
 an idempotent service (`services/delivery/seed.py`) on startup or via
 `scripts/seed_delivery.py`. See [`DELIVERY.md`](DELIVERY.md) for the full table
 list, role matrix and demo accounts.
+
+## 4d. Specialist doctor directory
+
+A standalone `doctors` table (migration `c4b8f1a2d9e3`) supports the nearest-first
+specialist directory. It is intentionally separate from delivery and from the
+medical record tables: no prescription, report or diagnosis data is linked to it.
+
+```mermaid
+erDiagram
+    DOCTORS {
+        int id PK
+        string code UK
+        string name
+        string specialty
+        string clinic_name
+        float latitude
+        float longitude
+        int experience_years
+        numeric consultation_fee
+        json languages
+        bool is_simulated
+    }
+```
+
+- **All rows are simulated.** `doctors.is_simulated=true` is returned with every
+  response alongside a disclaimer; the clinic names begin with "Simulated".
+- **Distance is straight-line.** `app/utils/geo.py` provides the shared Haversine
+  helper used by delivery matching and the doctor directory. Travel time is a
+  prototype `max(round(km × 3), 2)` minutes, not a road route.
+- **The server owns the ordering.** Filtering, search and distance/fee/experience
+  sorting happen in `app/modules/doctors/service.py`; the frontend only sends
+  query parameters.
+- **No booking exists.** The directory never contacts a real clinic and provides
+  no appointment slot, confirmation or medical advice path.
 
 ## 5. Error handling
 

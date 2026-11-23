@@ -6,7 +6,8 @@
 | [`../backend/README.md`](../backend/README.md) | Backend setup, pipeline, API reference |
 | [`../frontend/README.md`](../frontend/README.md) | Frontend plan and design system |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | System layers, data flow, database schema |
-| [`DELIVERY.md`](DELIVERY.md) | Quick Medicine Delivery foundation: schema, roles, seed data, state machine |
+| [`DELIVERY.md`](DELIVERY.md) | Quick Medicine Delivery: schema, roles, seed data, state machine, demo checkout |
+| [`DOCTORS.md`](DOCTORS.md) | Simulated nearest-specialist doctor directory and distance rules |
 | [`SAFETY.md`](SAFETY.md) | Medical safety, privacy and security requirements |
 | [`ROADMAP.md`](ROADMAP.md) | Phases, 10-week schedule, task tracker |
 | [`API.md`](API.md) | Endpoint reference with request/response examples |

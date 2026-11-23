@@ -5,6 +5,17 @@ const BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').
 
 export const TOKEN_KEY = 'mediexplain_token'
 
+function queryString(params = {}) {
+  const search = new URLSearchParams()
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') {
+      search.set(key, String(value))
+    }
+  })
+  const encoded = search.toString()
+  return encoded ? `?${encoded}` : ''
+}
+
 export class ApiError extends Error {
   constructor(message, status = 0, detail = null) {
     super(message)
@@ -134,6 +145,74 @@ export const api = {
         history,
       },
     }),
+
+  // Phase 7B/7C — medicine delivery catalogue, demo checkout and orders.
+  listDeliveryCatalog: (search = '', limit = 30) =>
+    request(`/api/v1/delivery/catalog${queryString({ search, limit })}`),
+
+  getDeliveryMedicine: (medicineId) =>
+    request(`/api/v1/delivery/catalog/${medicineId}`),
+
+  getMedicineAvailability: (medicineId, { postalCode, latitude, longitude } = {}) =>
+    request(
+      `/api/v1/delivery/availability/${medicineId}${queryString({
+        postal_code: postalCode,
+        latitude,
+        longitude,
+      })}`,
+    ),
+
+  matchPharmacies: ({ medicineIds, postalCode, latitude, longitude }) =>
+    request('/api/v1/delivery/matching', {
+      method: 'POST',
+      body: {
+        medicine_ids: medicineIds,
+        postal_code: postalCode || null,
+        latitude: latitude ?? null,
+        longitude: longitude ?? null,
+      },
+    }),
+
+  listAddresses: () => request('/api/v1/delivery/addresses'),
+
+  createAddress: (address) =>
+    request('/api/v1/delivery/addresses', { method: 'POST', body: address }),
+
+  createOrder: (order) =>
+    request('/api/v1/delivery/orders', { method: 'POST', body: order }),
+
+  listOrders: () => request('/api/v1/delivery/orders'),
+
+  getOrder: (orderId) => request(`/api/v1/delivery/orders/${orderId}`),
+
+  cancelOrder: (orderId) =>
+    request(`/api/v1/delivery/orders/${orderId}/cancel`, { method: 'POST' }),
+
+  // Specialist doctor directory.
+  listDoctors: ({
+    search,
+    specialty,
+    postalCode,
+    latitude,
+    longitude,
+    sort = 'distance',
+    limit = 30,
+  } = {}) =>
+    request(
+      `/api/v1/doctors${queryString({
+        search,
+        specialty,
+        postal_code: postalCode,
+        latitude,
+        longitude,
+        sort,
+        limit,
+      })}`,
+    ),
+
+  listDoctorSpecialties: () => request('/api/v1/doctors/specialties'),
+
+  getDoctor: (doctorId) => request(`/api/v1/doctors/${doctorId}`),
 }
 
 export function uploadReport(file, onProgress) {

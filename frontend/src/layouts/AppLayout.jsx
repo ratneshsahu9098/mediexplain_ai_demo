@@ -3,6 +3,8 @@ import {
   LayoutDashboard,
   LogOut,
   Pill,
+  Stethoscope,
+  Truck,
   UploadCloud,
 } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router-dom'
@@ -15,6 +17,8 @@ const NAV_ITEMS = [
   { to: '/app', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/app/upload', label: 'Upload report', icon: UploadCloud, end: false },
   { to: '/app/medicines', label: 'Medicines', icon: Pill, end: false },
+  { to: '/app/delivery', label: 'Delivery', icon: Truck, end: false },
+  { to: '/app/doctors', label: 'Doctors', icon: Stethoscope, end: false },
 ]
 
 function NavItems({ onNavigate }) {
@@ -98,7 +102,13 @@ export default function AppLayout() {
                 }
               >
                 <Icon size={15} aria-hidden="true" />
-                {label === 'Upload report' ? 'Upload' : label}
+                {label === 'Upload report'
+                  ? 'Upload'
+                  : label === 'Dashboard'
+                    ? 'Home'
+                    : label === 'Medicines'
+                      ? 'Meds'
+                      : label}
               </NavLink>
             ))}
           </div>

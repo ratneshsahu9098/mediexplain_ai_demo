@@ -3,7 +3,8 @@
 React + Vite client for MediExplain AI. Implements the full journey: landing →
 register/login → dashboard → upload → report analysis → AI explanations and
 RAG report chat → medicine search, photo scan, catalogue-grounded explanations
-and RAG medicine chat.
+and RAG medicine chat → simulated 60-minute medicine delivery with demo checkout
+→ nearest specialist doctor directory.
 
 ## Setup
 
@@ -31,6 +32,8 @@ The backend must be running and its `FRONTEND_ORIGINS` must include the frontend
 | `/app/upload` | Upload | Drag & drop, validation, image preview, progress |
 | `/app/reports/:id` | Report analysis | Results table, flags, critical alert, explanations, RAG chat |
 | `/app/medicines` | Medicine intelligence | Search, photo scan, sources, AI explanation, RAG chat |
+| `/app/delivery` | Quick medicine delivery | Catalogue, simulated pharmacy matching, 60-minute ETA, demo checkout, orders and cancellation |
+| `/app/doctors` | Specialist directory | Search, specialty filter, fee/experience sort, nearest-first distance |
 | `*` | Not found | — |
 
 ## Structure
@@ -38,10 +41,11 @@ The backend must be running and its `FRONTEND_ORIGINS` must include the frontend
 ```text
 frontend/
 ├── src/
-│   ├── components/          # Brand, badges, disclaimer, dropzone pieces, text renderer
+│   ├── components/          # Brand, badges, disclaimer, location bar, dropzone pieces
 │   ├── context/AuthContext  # Session bootstrap, login/register/logout
+│   ├── hooks/useLocation    # Browser geolocation + simulated Bhopal area fallback
 │   ├── layouts/AppLayout    # Sidebar shell + mobile navigation
-│   ├── pages/               # Landing, auth, dashboard, upload, report
+│   ├── pages/               # Landing, auth, dashboard, upload, report, medicines, delivery, doctors
 │   ├── services/api.js      # Fetch wrapper, typed errors, XHR upload progress
 │   ├── utils/format.js      # Dates, numbers, file sizes, status counts
 │   ├── App.jsx
@@ -66,13 +70,17 @@ frontend/
   retrieved passage with its `[R1]`/`[M1]` reference, page and match score, and
   labels "Evidence only · AI offline" when the deterministic fallback answered.
 - The report can be deleted from the UI, including its stored file.
+- Delivery and doctor screens label every pharmacy, stock level, price, ETA,
+  doctor, clinic and fee as **simulated demonstration data**. The 60-minute target
+  is shown as a service goal, not a guarantee, and checkout collects no card
+  details.
 
-## Next frontend work (Phase 7B+)
+## Next frontend work (Phase 7D+)
 
-- Quick Medicine Delivery store: medicine search, product detail, cart and address selection.
-- Checkout with prescription upload and order tracking timeline.
+- Prescription upload during delivery checkout and an order tracking timeline.
 - Pharmacy dashboard (incoming orders, stock, prescription review).
 - Rider dashboard (pickup/delivery status) and admin delivery view.
+- Doctor appointment requests and available time slots (beyond the current directory).
 - Cross-report comparison and laboratory trend charts.
 - Medicine history and a health summary dashboard.
 - PDF export and sharing.

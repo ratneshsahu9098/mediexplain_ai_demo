@@ -87,6 +87,10 @@ class Settings(BaseSettings):
     delivery_default_prep_minutes: int = 15
     delivery_default_delivery_fee: float = 25.0
 
+    # --- Specialist doctor directory ---
+    # Load the simulated Bhopal specialist directory on startup.
+    doctor_autoload_seed: bool = True
+
     # Sending report or medicine text to a hosted model leaves the machine, so it
     # stays off until the operator opts in. Local Ollama is always allowed.
     allow_external_ai: bool = False

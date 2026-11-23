@@ -34,6 +34,8 @@ async def lifespan(app: FastAPI):
         _seed_medicines()
     if settings.delivery_autoload_seed:
         _seed_delivery()
+    if settings.doctor_autoload_seed:
+        _seed_doctors()
     provider = get_provider()
     logging.getLogger(__name__).info(
         "MediExplain AI started | AI provider=%s | OCR=%s",
@@ -69,6 +71,21 @@ def _seed_delivery() -> None:
             logging.getLogger(__name__).info("Delivery seed: %s", result.summary())
     except Exception:  # noqa: BLE001 - never block startup on seed data
         logging.getLogger(__name__).exception("Could not seed delivery data")
+    finally:
+        db.close()
+
+
+def _seed_doctors() -> None:
+    """Load the simulated specialist directory (idempotent)."""
+    from services.doctors.seed import ensure_seed_doctors
+
+    db = SessionLocal()
+    try:
+        result = ensure_seed_doctors(db)
+        if result.total:
+            logging.getLogger(__name__).info("Doctor seed: %s", result.summary())
+    except Exception:  # noqa: BLE001 - never block startup on seed data
+        logging.getLogger(__name__).exception("Could not seed doctor data")
     finally:
         db.close()
 

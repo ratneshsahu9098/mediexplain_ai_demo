@@ -5,6 +5,7 @@ schema see their metadata, even though their code lives in the delivery module.
 """
 
 from app.models.chat import ChatMessage
+from app.models.doctor import Doctor
 from app.models.explanation import Explanation
 from app.models.medicine import Medicine, MedicineAlias
 from app.models.report import Report, TestResult
@@ -31,6 +32,7 @@ __all__ = [
     "ChatMessage",
     "Medicine",
     "MedicineAlias",
+    "Doctor",
     "DeliveryAddress",
     "Pharmacy",
     "PharmacyInventory",

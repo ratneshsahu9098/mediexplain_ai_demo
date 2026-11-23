@@ -133,7 +133,9 @@ If the backend runs elsewhere, change that URL and restart `npm run dev`. The ba
 5. Choose **English / हिन्दी / Hinglish** and generate explanations.
 6. Ask the report chatbot questions such as *"Which results are out of range?"*
 7. Open **Medicines**, search a medicine (for example `metformin`), and click **Explain with AI**.
-8. Open the API docs and call `GET /api/v1/delivery/pharmacies` with a bearer token to see the simulated delivery foundation (there is no delivery UI until Phase 7B).
+8. Open **Delivery**, add medicines to the basket, choose a simulated pharmacy with a 60-minute ETA, and place a demo order. Stock is reserved; cancel the order from **My orders** to release it.
+9. Open **Doctors**, allow location or pick a demo Bhopal area, then filter simulated specialists by specialty and compare distance and consultation fee.
+10. Open the API docs and call `GET /api/v1/delivery/pharmacies`, `GET /api/v1/delivery/catalog`, `GET /api/v1/delivery/availability/1` and `GET /api/v1/doctors` with a bearer token to explore the simulated data.
 
 ### Demo account (optional)
 
@@ -163,7 +165,20 @@ backend\.venv\Scripts\python.exe scripts\seed_delivery.py --replace
 | rider | `rider.demo@demo.mediexplain.app` | `DemoRider123` |
 | admin | `admin.demo@demo.mediexplain.app` | `DemoAdmin123` |
 
-These are **local demonstration accounts only**; set `DELIVERY_SEED_DEMO_ACCOUNTS=false` outside a demo. Every seeded pharmacy, stock level, price and ETA is fabricated data, not a real business. See [`docs/DELIVERY.md`](docs/DELIVERY.md) for all accounts and the 7A API.
+These are **local demonstration accounts only**; set `DELIVERY_SEED_DEMO_ACCOUNTS=false` outside a demo. Every seeded pharmacy, stock level, price and ETA is fabricated data, not a real business. See [`docs/DELIVERY.md`](docs/DELIVERY.md) for all accounts and the 7A–7C API.
+
+### Demo specialist directory (optional)
+
+The API seeds 14 clearly labelled **simulated** Bhopal specialists on startup
+(`DOCTOR_AUTOLOAD_SEED=true`). To load or refresh them manually:
+
+```powershell
+backend\.venv\Scripts\python.exe scripts\seed_doctors.py --replace
+```
+
+The directory supports search, specialty filters and nearest-first distance. It
+cannot book appointments and must never be used to contact a real doctor. See
+[`docs/DOCTORS.md`](docs/DOCTORS.md).
 
 ---
 
@@ -241,7 +256,7 @@ cd backend
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Expected: **109 passed**. Tests use an isolated temporary **SQLite** database, a mocked/disabled AI provider, and need neither Docker, PostgreSQL, Ollama nor Tesseract.
+Expected: **172 passed**. Tests use an isolated temporary **SQLite** database, a mocked/disabled AI provider, and need neither Docker, PostgreSQL, Ollama nor Tesseract.
 
 Build the frontend for a production check:
 
@@ -300,6 +315,8 @@ This rewrites `samples/sample_cbc_report.pdf` and `samples/sample_lipid_report.p
 | <http://localhost:8000/docs> | Swagger UI |
 | <http://localhost:8000/api/health> | Health + AI/OCR status |
 | <http://localhost:5173/app/medicines> | Medicine search + photo scan |
+| <http://localhost:5173/app/delivery> | Simulated 60-minute medicine delivery and demo orders |
+| <http://localhost:5173/app/doctors> | Nearest simulated specialist directory |
 
 ---
 
@@ -312,13 +329,16 @@ backend/services/medicines/  search, seeding, openFDA/RxNorm verification
 backend/services/medicines/importer.py  CSV catalogue import (validated)
 backend/data/medicines/seed.json  curated medicine reference set
 backend/data/medicines/catalogue_template.csv  header for verified imports
+backend/data/delivery/  simulated Bhopal pharmacies + inventory
+backend/data/doctors/   simulated specialist directory
 backend/migrations/ Alembic schema migrations
 backend/tests/      pytest suite
 frontend/src/       React pages, components, API client
+frontend/src/hooks/ browser/demo location selection for distance features
 docker-compose.yml  PostgreSQL 16 + Qdrant vector database
 data/uploads/       private uploaded reports (git-ignored)
 samples/            synthetic reports for demos and tests
-scripts/            sample generator + demo seed + medicine catalogue import
+scripts/            sample generator + demo/pharmacy/doctor seeds
 docs/               architecture, API, safety, roadmap
 ```
 

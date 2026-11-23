@@ -510,7 +510,7 @@ medicine is used for remains allowed.
   sees the retrieved passages, and hosted providers stay behind
   `ALLOW_EXTERNAL_AI`.
 
-## Quick Medicine Delivery (Phase 7A)
+## Quick Medicine Delivery (Phases 7A-7C)
 
 All delivery endpoints require `Authorization: Bearer <token>`. Every pharmacy,
 stock level, price and delivery estimate in this prototype is **simulated
@@ -574,9 +574,363 @@ and their pharmacy. A customer, rider or admin account receives `403`.
 }
 ```
 
+### `GET /api/v1/delivery/catalog`
+
+Searches the shared medicine catalogue. `search` matches generic names, slugs,
+brand aliases, strengths and formulations. `limit` is 1-100 (default 30).
+
+```json
+{
+  "query": "para",
+  "count": 1,
+  "results": [
+    {
+      "id": 1,
+      "slug": "paracetamol",
+      "generic_name": "Paracetamol (Acetaminophen)",
+      "brand_names": ["Crocin", "Dolo 650", "Calpol", "Tylenol"],
+      "strengths": ["500 mg", "650 mg"],
+      "forms": ["Tablet", "Syrup"],
+      "verified": false,
+      "in_stock_pharmacies": 3,
+      "lowest_price": 22.5,
+      "prescription_required": false
+    }
+  ],
+  "simulated": true,
+  "simulated_data_disclaimer": "All pharmacies, stock levels, prices and delivery estimates shown here are simulated demonstration data..."
+}
+```
+
+`GET /api/v1/delivery/catalog/{medicine_id}` returns one catalogue card and
+`404` for an unknown id.
+
+### `GET /api/v1/delivery/availability/{medicine_id}`
+
+Compares every sellable SKU at active pharmacies with stock available. Optional
+query parameters:
+
+| Parameter | Meaning |
+|-----------|---------|
+| `postal_code` | Exact pharmacy pincode filter |
+| `latitude`, `longitude` | Supply both to include straight-line distance and ETA |
+
+Inactive pharmacies, unavailable rows and zero-available stock are excluded. One
+offer is returned per SKU, so a pharmacy may appear more than once when it stocks
+multiple strengths. Offers are sorted by price, then distance.
+
+```json
+{
+  "medicine": { "id": 1, "slug": "paracetamol", "...": "..." },
+  "offers": [
+    {
+      "pharmacy_id": 1,
+      "pharmacy_code": "sim-mp-nagar",
+      "pharmacy_name": "Simulated Pharmacy - MP Nagar",
+      "pincode": "462033",
+      "inventory_id": 1,
+      "medicine_id": 1,
+      "sku": "SIM-PARA-500-TAB",
+      "brand": "DemoCare Paracetamol",
+      "strength": "500 mg",
+      "formulation": "Tablet",
+      "stock_quantity": 60,
+      "reserved_quantity": 0,
+      "available_quantity": 60,
+      "price": 22.5,
+      "prescription_required": false,
+      "is_simulated": true,
+      "distance_km": 2.1,
+      "estimated_minutes": 20,
+      "can_meet_delivery_target": true,
+      "within_service_radius": true
+    }
+  ],
+  "count": 4,
+  "postal_code": null,
+  "delivery_target_minutes": 60,
+  "simulated": true,
+  "simulated_data_disclaimer": "All pharmacies, stock levels, prices and delivery estimates shown here are simulated demonstration data..."
+}
+```
+
+### `GET /api/v1/delivery/pharmacies/{id}/inventory`
+
+Lists every inventory row for one pharmacy, including unavailable SKUs. Returns
+`404` for an unknown pharmacy. This read endpoint is available to any
+authenticated account.
+
+### `PUT /api/v1/delivery/pharmacies/{id}/inventory/{medicine_id}`
+
+Updates stock and price for one SKU. Requires a `pharmacy`-role account linked to
+that pharmacy, or an `admin` account. Pharmacy staff updating another pharmacy
+receive `403`; customers and riders receive `403`.
+
+```json
+{
+  "stock_quantity": 75,
+  "price": 22.5,
+  "sku": "SIM-PARA-500-TAB",
+  "is_available": true
+}
+```
+
+`sku` is optional. It selects a specific strength/formulation when a pharmacy
+stocks several SKUs for the same medicine; without it, the oldest matching row
+is updated. If no row exists, the supplied identity fields (or catalogue
+defaults) create a simulated SKU. Stock below `reserved_quantity` returns `409`.
+This endpoint is a local prototype and has no audit trail yet.
+
+### `POST /api/v1/delivery/matching`
+
+Finds pharmacies that can supply **every** requested catalogue medicine.
+
+```json
+{
+  "medicine_ids": [1, 6],
+  "postal_code": "462016",
+  "latitude": 23.2156,
+  "longitude": 77.4264
+}
+```
+
+`latitude` and `longitude` must be supplied together. Results contain one
+cheapest in-stock SKU per requested medicine, a simulated total, straight-line
+distance, ETA and `can_meet_delivery_target`. Results are sorted by distance,
+then ETA and total price. Unknown medicine ids return `404`.
+
+```json
+{
+  "requested_medicine_ids": [1, 6],
+  "results": [
+    {
+      "pharmacy_id": 2,
+      "pharmacy_code": "sim-arera-colony",
+      "pharmacy_name": "Simulated Pharmacy - Arera Colony",
+      "items": [
+        { "medicine_id": 1, "inventory_id": 6, "sku": "SIM-AR-PARA-500-TAB", "price": 24.0, "...": "..." },
+        { "medicine_id": 6, "inventory_id": 9, "sku": "SIM-AR-CET-10-TAB", "price": 19.0, "...": "..." }
+      ],
+      "total_price": 43.0,
+      "distance_km": 0.0,
+      "estimated_minutes": 18,
+      "can_meet_delivery_target": true,
+      "within_service_radius": true,
+      "is_simulated": true
+    }
+  ],
+  "count": 3,
+  "delivery_target_minutes": 60,
+  "delivery_fee": 25.0,
+  "simulated": true,
+  "simulated_data_disclaimer": "All pharmacies, stock levels, prices and delivery estimates shown here are simulated demonstration data..."
+}
+```
+
 See [`DELIVERY.md`](DELIVERY.md) for the schema, roles, demo accounts, simulated
-seed set and order state machine. Medicine search, availability, checkout,
-pharmacy review and rider tracking endpoints arrive in phases 7B–7E.
+seed set, catalogue/inventory endpoints and order state machine. Prescription
+upload, pharmacist review and rider tracking endpoints arrive in phases 7C+ and
+7D–7E.
+
+## Demo checkout and order history (Phase 7C)
+
+Checkout reserves pharmacy stock in the same transaction that creates the order.
+Cancelling releases it. All fees, stock and ETAs are simulated; no card credential
+is collected or stored.
+
+### `GET /api/v1/delivery/addresses`
+
+Returns the current customer's saved demo addresses, default first.
+
+```json
+[
+  {
+    "id": 1,
+    "user_id": 4,
+    "label": "Home",
+    "recipient_name": "Demo Customer",
+    "phone": "+91-90000-03001",
+    "address_line": "Demo House 1, Simulated Street",
+    "landmark": "Near the demo park",
+    "city": "Bhopal",
+    "pincode": "462033",
+    "latitude": 23.2335,
+    "longitude": 77.4345,
+    "is_default": true,
+    "created_at": "2026-11-23T10:00:00Z"
+  }
+]
+```
+
+### `POST /api/v1/delivery/addresses`
+
+Body: `label`, `recipient_name`, `phone`, `address_line`, optional `landmark`,
+`city`, required 6–10 digit `pincode`, optional `latitude`/`longitude` (together)
+and `is_default`. Returns `201` with the saved address.
+
+### `POST /api/v1/delivery/orders`
+
+Provide either a saved `address_id` **or** an inline `address` object, never both.
+Each item references an inventory row returned by availability or matching.
+
+```json
+{
+  "pharmacy_id": 2,
+  "items": [
+    { "inventory_id": 6, "quantity": 2 }
+  ],
+  "address": {
+    "label": "Home",
+    "recipient_name": "Demo Customer",
+    "phone": "+91-90000-03001",
+    "address_line": "Demo House 1, Simulated Street",
+    "landmark": "Near the demo park",
+    "city": "Bhopal",
+    "pincode": "462033",
+    "latitude": 23.2335,
+    "longitude": 77.4345,
+    "is_default": true
+  },
+  "notes": "Leave at reception"
+}
+```
+
+Returns `201` with the order:
+
+```json
+{
+  "id": 7,
+  "reference": "MED-1A2B3C4D5E6F",
+  "status": "PENDING",
+  "prescription_required": false,
+  "subtotal": 48.0,
+  "delivery_fee": 25.0,
+  "total": 73.0,
+  "estimated_minutes": 18,
+  "can_meet_delivery_target": true,
+  "payment_status": "PENDING",
+  "items": [
+    {
+      "inventory_id": 6,
+      "medicine_name": "Paracetamol (Acetaminophen)",
+      "brand": "Crocin",
+      "strength": "500 mg",
+      "quantity": 2,
+      "unit_price": 24.0,
+      "line_total": 48.0
+    }
+  ],
+  "pharmacy": { "id": 2, "name": "Simulated Pharmacy - Arera Colony" },
+  "address": { "pincode": "462033" },
+  "status_history": [
+    { "old_status": "", "new_status": "PENDING", "note": "Demo order created." }
+  ],
+  "tracking_events": [],
+  "simulated": true,
+  "simulated_data_disclaimer": "All pharmacies, stock levels, prices and delivery estimates shown here are simulated demonstration data..."
+}
+```
+
+Errors:
+
+| Status | Reason |
+|--------|--------|
+| `404` | Unknown/inactive pharmacy, unknown address, or another account's address |
+| `409` | Inventory not sold by that pharmacy, unavailable SKU, or insufficient stock |
+| `422` | Empty basket, quantity outside 1–20, both address forms, or invalid coordinates |
+
+If any item requires a prescription, the order starts as `PRESCRIPTION_REVIEW`
+instead of `PENDING`. Prescription upload and pharmacist approval are not part of
+this demo.
+
+### `GET /api/v1/delivery/orders`
+
+Returns `{ "orders": [...], "count": n, "simulated": true, ... }`, newest first.
+Each order includes its items, pharmacy, address, payment status, status history
+and tracking events. Only the owning account can see an order.
+
+### `GET /api/v1/delivery/orders/{id}`
+
+Returns one owned order in the same shape as the list item. Another account gets
+`404`.
+
+### `POST /api/v1/delivery/orders/{id}/cancel`
+
+Cancels a `PENDING`, `PRESCRIPTION_REVIEW` or `PHARMACY_ACCEPTED` demo order,
+releases every reserved unit and marks the demo payment `CANCELLED`. Later states
+return `409`.
+
+## Specialist doctors (simulated)
+
+Every doctor, clinic, phone number, fee and availability window is invented
+demonstration data. The directory does not book appointments or provide medical
+advice. See [`DOCTORS.md`](DOCTORS.md).
+
+All doctor endpoints require a bearer token.
+
+### `GET /api/v1/doctors`
+
+| Query | Notes |
+|-------|-------|
+| `search` | Name, specialty, clinic, qualification or area |
+| `specialty` | Exact, case-insensitive specialty |
+| `postal_code` | Pincode filter |
+| `latitude`, `longitude` | Must be supplied together |
+| `sort` | `distance` (default), `fee`, `experience`, `name` |
+| `limit` | 1–100, default 30 |
+
+When coordinates are supplied, each result includes `distance_km` and
+`estimated_travel_minutes`, and results default to nearest first.
+
+```json
+{
+  "query": "",
+  "latitude": 23.2156,
+  "longitude": 77.4264,
+  "sort": "distance",
+  "doctors": [
+    {
+      "id": 2,
+      "name": "Dr. Ishita Rao",
+      "specialty": "Cardiologist",
+      "sub_specialty": "Preventive Cardiology",
+      "qualifications": "MBBS, DM (Cardiology)",
+      "clinic_name": "Simulated City Heart Centre",
+      "address": "Demo Suite 4, Simulated Health Street, Arera Colony",
+      "landmark": "Near the simulated community hall",
+      "city": "Bhopal",
+      "pincode": "462016",
+      "phone": "+91-90000-02002",
+      "latitude": 23.2156,
+      "longitude": 77.4264,
+      "experience_years": 12,
+      "consultation_fee": 600.0,
+      "languages": ["English", "Hindi", "Marathi"],
+      "availability": "Mon-Fri, 09:00-17:00",
+      "is_active": true,
+      "is_simulated": true,
+      "distance_km": 0.0,
+      "estimated_travel_minutes": 2
+    }
+  ],
+  "count": 1,
+  "specialties": ["Cardiologist", "Dermatologist", "..."],
+  "simulated": true,
+  "simulated_data_disclaimer": "All doctors, clinics, phone numbers, consultation fees and availability windows shown here are simulated demonstration data..."
+}
+```
+
+Supplying only one of `latitude`/`longitude` returns `422`. An invalid `sort`
+value also returns `422`.
+
+### `GET /api/v1/doctors/specialties`
+
+Returns `{ "specialties": [{ "specialty": "Cardiologist", "doctor_count": 2 }, ...], "count": n, ... }`.
+
+### `GET /api/v1/doctors/{id}`
+
+Returns one simulated specialist without distance fields. Unknown ids return
+`404`.
 
 ## Error format
 

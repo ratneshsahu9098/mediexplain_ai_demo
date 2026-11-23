@@ -74,11 +74,14 @@ Report-grounded chatbot with RAG retrieval + source citations
 | 16 | RAG medicine chat (retrieved reference + citations) | ✅ Implemented |
 | 17 | Export & sharing (PDF) | ⏳ Planned |
 | 18 | Quick Medicine Delivery foundation (7A: simulated pharmacies, roles, order state machine) | ✅ Implemented |
-| 19 | Delivery store, checkout, pharmacy/rider dashboards (7B–7E) | ⏳ Planned |
+| 19 | Delivery catalogue, availability, inventory and matching (7B) | ✅ Implemented |
+| 20 | Delivery addresses, demo checkout, order history and cancellation (7C) | ✅ Implemented |
+| 21 | Simulated specialist doctor directory (nearest first) | ✅ Implemented |
+| 22 | Prescription upload, pharmacy/rider dashboards and live tracking (7C–7E remainder) | ⏳ Planned |
 
 Legend: ✅ working code + tests · 🚧 under construction · ⏳ planned.
 
-**Try it now:** run both apps, create an account and upload `samples/sample_cbc_report.pdf`.
+**Try it now:** run both apps, create an account and upload `samples/sample_cbc_report.pdf`. Then open **Delivery** for a simulated 60-minute medicine checkout and **Doctors** for the nearest-first specialist directory.
 
 ## Architecture
 
@@ -302,6 +305,14 @@ not a real business.
 | `GET` | `/api/v1/delivery/pharmacies` | List simulated pharmacies (auth required) |
 | `GET` | `/api/v1/delivery/pharmacies/{id}` | One simulated pharmacy |
 | `GET` | `/api/v1/pharmacy/profile` | Pharmacy-role profile (role-gated) |
+| `GET`, `POST` | `/api/v1/delivery/addresses` | List or save demo delivery addresses |
+| `POST` | `/api/v1/delivery/orders` | Place a demo order and reserve stock |
+| `GET` | `/api/v1/delivery/orders` | List your demo orders |
+| `GET` | `/api/v1/delivery/orders/{id}` | One demo order with status history |
+| `POST` | `/api/v1/delivery/orders/{id}/cancel` | Cancel an order and release stock |
+| `GET` | `/api/v1/doctors` | Simulated specialists, nearest first |
+| `GET` | `/api/v1/doctors/specialties` | Specialties with doctor counts |
+| `GET` | `/api/v1/doctors/{id}` | One simulated specialist |
 
 All `/api/reports*`, `/api/medicines*`, `/api/v1/rag*` and `/api/v1/delivery*` endpoints require `Authorization: Bearer <token>` and enforce per-user ownership or role checks where applicable. The delivery pharmacy listing is read-only in Phase 7A; every record is simulated demonstration data.
 
@@ -315,7 +326,8 @@ All `/api/reports*`, `/api/medicines*`, `/api/v1/rag*` and `/api/v1/delivery*` e
 - Medicine explanations are grounded only in the stored catalogue row; there is no dosing field and the prompt forbids a dose, frequency or schedule.
 - RAG retrieval applies a `user_id` filter to every report search, and ownership is re-checked in the backend before indexing or answering. Report vectors live in a separate `medical_reports` collection from the shared `verified_medicines` collection.
 - RAG answers may only cite retrieved evidence, must mark curated vs label-verified medicine text, and refuse dosing, diagnosis and treatment requests before retrieval.
-- Delivery pharmacies, inventory, prices and ETAs are simulated demo data and are labelled as such. The 60-minute target is a service goal, not a guarantee.
+- Delivery pharmacies, inventory, prices and ETAs are simulated demo data and are labelled as such. The 60-minute target is a service goal, not a guarantee. Demo checkout reserves stock transactionally, releases it on cancellation and never stores card credentials.
+- The specialist doctor directory is simulated demonstration data. It supports browsing, specialty filtering and straight-line distance only; it does not book appointments, contact real clinics or provide medical advice.
 - Prescription-only delivery items require a pharmacist review stored in `pharmacist_reviews`; the AI never diagnoses, prescribes, substitutes or gives dosing. Pharmacy/rider/admin routes are role-gated, and customers cannot approve their own prescription or change stock.
 - Prescriptions are stored privately under `PRESCRIPTION_DIR`; order changes are written to `order_status_history`, and payment records never contain card credentials.
 - Hosted LLM providers stay disabled (`ALLOW_EXTERNAL_AI=false`) until explicit consent exists for sending health text off the machine.
@@ -336,7 +348,9 @@ For an India deployment, review the DPDP framework and applicable medical-device
 
 **Phase 6 — RAG chatbot (complete):** two Qdrant collections (`medical_reports`, `verified_medicines`), multilingual sentence-transformer embeddings, user-scoped retrieval, cited answers and source panels in report and medicine chat.
 
-**Phase 7 — Quick Medicine Delivery (7A complete, 7B–7F next):** a simulated Bhopal pharmacy module sharing authentication and the medicine catalogue. Phase 7A adds the pharmacy, inventory, prescription, order, payment and audit tables, customer/pharmacy/rider/admin roles, a controlled order state machine and an idempotent simulated seed set. Store, checkout, pharmacist review, rider tracking and analytics follow.
+**Phase 7 — Quick Medicine Delivery (7A-7C complete, 7D–7F next):** a simulated Bhopal pharmacy module sharing authentication and the medicine catalogue. Phase 7A adds the pharmacy, inventory, prescription, order, payment and audit tables, customer/pharmacy/rider/admin roles, a controlled order state machine and an idempotent simulated seed set. Phase 7B adds catalogue search, per-pharmacy availability, scoped inventory updates and all-medicine pharmacy matching with simulated distance and ETA. Phase 7C adds saved addresses, a demo checkout that reserves stock transactionally, order history and cancellation with stock release (prescription upload, pharmacist review, rider tracking and dashboards follow).
+
+**Phase 7 companion — Specialist doctor directory:** a simulated Bhopal specialist directory with specialty filtering, search, consultation-fee and experience sorting, and nearest-first straight-line distance. It is informational only and does not book appointments.
 
 **Phase 8 — Health records & analytics dashboard (deferred):** report history, cross-date comparison, laboratory trend charts, medicine history and downloadable summaries.
 
