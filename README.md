@@ -115,7 +115,7 @@ Seven layers: **frontend → API → processing → analysis → retrieval → A
 
 | Category | Technology |
 |----------|------------|
-| Frontend | React + Vite, Tailwind CSS, Recharts, Lucide |
+| Frontend | React + Vite, Tailwind CSS, Lucide |
 | Backend | Python 3.10+, FastAPI, SQLAlchemy |
 | Database | PostgreSQL (Alembic migrations); SQLite fallback for tests |
 | PDF extraction | PyMuPDF, pdfplumber |
@@ -133,12 +133,14 @@ Seven layers: **frontend → API → processing → analysis → retrieval → A
 MediExplain/
 ├── backend/                  # FastAPI service + processing pipeline
 │   ├── app/                  # API layer (routes, models, schemas, core)
-│   │   └── modules/          # delivery + pharmacy business modules
+│   │   └── modules/          # delivery, pharmacy + doctor business modules
 │   ├── services/             # Document → analysis → explanation pipeline
 │   ├── services/medicines/   # Medicine search, seeding + label verification
 │   ├── services/delivery/    # Simulated pharmacy seed loader
+│   ├── services/doctors/     # Simulated specialist directory + distance
 │   ├── data/medicines/       # Curated medicine reference set (seed.json)
 │   ├── data/delivery/        # Simulated Bhopal pharmacies + inventory
+│   ├── data/doctors/         # Simulated specialist directory data
 │   ├── migrations/           # Alembic database migrations
 │   ├── tests/                # Pytest suite
 │   └── README.md
@@ -196,6 +198,8 @@ cd backend
 .\.venv\Scripts\Activate.ps1
 pytest -q
 ```
+
+Expected: **172 passed**.
 
 ### 3. AI provider (optional)
 
@@ -363,6 +367,7 @@ See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the 10-week plan and task tracker.
 - [`docs/README.md`](docs/README.md) — documentation index
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — system and data-flow design
 - [`docs/DELIVERY.md`](docs/DELIVERY.md) — delivery tables, roles, simulated seed data and state machine
+- [`docs/DOCTORS.md`](docs/DOCTORS.md) — simulated specialist directory, filtering and distance
 - [`docs/SAFETY.md`](docs/SAFETY.md) — medical safety and privacy requirements
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) — milestones and checklist
 
